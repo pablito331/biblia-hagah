@@ -74,3 +74,11 @@ nav#abas .nav-perfil{display:none}
   #btn-perfil{display:none}
   #folha{left:216px;max-width:860px;margin:0 auto;border-radius:18px 18px 0 0}
 }
+
+/* Foto do Google no Perfil e na navegação */
+.foto-perfil{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
+.foto-perfil.foto-topo{width:30px;height:30px;display:block}
+.foto-perfil.foto-grande{width:64px;height:64px}
+.perfil-cabeca{margin-bottom:10px}
+.perfil-cabeca .glifo{font-size:44px;line-height:1}
+.nav-perfil-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}

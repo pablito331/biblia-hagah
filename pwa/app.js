@@ -45,12 +45,72 @@ const ABAS = [
   ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"],
 ];
 let abaAtual = "inicio";
+// Foto/nome do Google: vêm do user_metadata da sessão Supabase e ficam
+// só neste aparelho (localStorage da sessão) — nunca sobem pra nossa nuvem.
+function fotoSegura(u) {
+  try { const url = new URL(String(u || "")); return url.protocol === "https:" ? url.href : ""; }
+  catch { return ""; }
+}
+function identidadeDaConta(u) {
+  const metas = [u && u.user_metadata, ...(((u && u.identities) || []).map((i) => i && i.identity_data))].filter(Boolean);
+  const pegar = (...chaves) => { for (const m of metas) for (const c of chaves) if (m[c]) return String(m[c]); return ""; };
+  return { nome: pegar("full_name", "name"), foto: fotoSegura(pegar("avatar_url", "picture")) };
+}
+function salvarSessao(u, token) {
+  const id = identidadeDaConta(u || {});
+  guarda.set("sessao", { id: u && u.id, email: (u && u.email) || "", token, nome: id.nome, foto: id.foto });
+}
+function avatarPerfil(classe) {
+  const sessao = guarda.get("sessao", null);
+  const foto = sessao && fotoSegura(sessao.foto);
+  return foto
+    ? `<img class="foto-perfil ${classe || ""}" src="${esc(foto)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="glifo">👤</span>`;
+}
+function ligarFallbackFoto(raiz) {
+  (raiz || document).querySelectorAll("img.foto-perfil").forEach((img) => {
+    img.onerror = () => { const s = document.createElement("span"); s.className = "glifo"; s.textContent = "👤"; img.replaceWith(s); };
+  });
+}
+function atualizarBotaoPerfil() {
+  const btn = $("#btn-perfil"); if (!btn) return;
+  const sessao = guarda.get("sessao", null);
+  btn.innerHTML = avatarPerfil("foto-topo");
+  btn.setAttribute("aria-label", sessao && sessao.nome ? `Perfil de ${sessao.nome}` : "Perfil");
+  ligarFallbackFoto(btn);
+}
+// Sessão antiga (antes desta correção) só tinha id/email/token: completa
+// nome/foto buscando /auth/v1/user uma vez, sem precisar logar de novo.
+let completandoSessao = null;
+let sessaoJaTentada = "";
+function completarSessao() {
+  const sessao = guarda.get("sessao", null);
+  const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
+  if (!sessao || !sessao.token || sessaoJaTentada === sessao.token || (sessao.foto && sessao.nome && sessao.id) || !cfg.url || !cfg.anonKey)
+    return Promise.resolve(false);
+  if (!completandoSessao) {
+    sessaoJaTentada = sessao.token;
+    completandoSessao = fetch(cfg.url.replace(/\/$/, "") + "/auth/v1/user", {
+      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + sessao.token } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => {
+        if (!u || !u.id) return false;
+        salvarSessao(u, sessao.token);
+        montarAbas(); atualizarBotaoPerfil();
+        if (abaAtual === "perfil") renderPerfil();
+        return true;
+      }).catch(() => false)
+      .finally(() => { completandoSessao = null; });
+  }
+  return completandoSessao;
+}
 let renderToken = 0;
 function montarAbas() {
   $("#abas").innerHTML = ABAS.map(([id, g, n]) =>
     `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("") +
-    `<button data-aba="perfil" class="nav-perfil ${abaAtual === "perfil" ? "ativo" : ""}"><span class="glifo">👤</span>Perfil</button>`;
+    `<button data-aba="perfil" class="nav-perfil ${abaAtual === "perfil" ? "ativo" : ""}">${avatarPerfil()}<span class="nav-perfil-nome">${esc((guarda.get("sessao", null) || {}).nome || "Perfil")}</span></button>`;
   $("#abas").querySelectorAll("button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
+  ligarFallbackFoto($("#abas"));
 }
 async function abrirAba(id) {
   abaAtual = id;
@@ -454,7 +514,8 @@ async function renderPerfil() {
   const sessao = guarda.get("sessao", null);
   $("#aba-perfil").innerHTML = `
     <div class="card"><h2>Perfil</h2>
-      ${sessao ? `<p>Conectado como <strong>${esc(sessao.email || "")}</strong></p>
+      ${sessao ? `<div class="linha perfil-cabeca">${avatarPerfil("foto-grande")}
+        <div>${sessao.nome ? `<strong>${esc(sessao.nome)}</strong><br>` : ""}<span class="muted">${esc(sessao.email || "")}</span></div></div>
         <button class="secundario" id="sair">Sair</button>`
       : `<label>Email<input id="login-email" type="email" autocomplete="email"></label>
         <label>Senha<input id="login-senha" type="password" autocomplete="current-password"></label>
@@ -462,7 +523,7 @@ async function renderPerfil() {
         <button class="secundario" id="criar-conta">Criar conta</button>
         <button class="secundario" id="entrar-google">Entrar com Google</button></div>
         <p class="muted" id="login-estado">${esc(sessionStorage.getItem("hagah-login-erro") || "Sem conta, tudo fica guardado neste aparelho.")}</p>`}
-      <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || "")}"></label>
+      <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || (sessao && sessao.nome) || "")}"></label>
       <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade"></label>
       <label>Igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}"></label>
       <button id="perfil-salvar">Salvar perfil</button></div>
@@ -490,6 +551,8 @@ async function renderPerfil() {
       <p class="muted">BLIVRE (CC BY 3.0 BR) · ONBV (CC BY-SA 4.0) · Original STEPBible (CC BY 4.0) ·
       Comentário Bob Utley · Devocionais Charles Haddon Spurgeon (domínio público; tradução por IA marcada) ·
       Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
+  ligarFallbackFoto($("#aba-perfil"));
+  completarSessao();
   $("#perfil-salvar").onclick = () => {
     guarda.set("perfil", { nome: $("#perfil-nome").value, cidade: $("#perfil-cidade").value, igreja: $("#perfil-igreja").value });
   };
@@ -525,7 +588,7 @@ async function renderPerfil() {
     $("#android-estado").textContent = "Verificando…";
     if (window.HagahAtualizacao) window.HagahAtualizacao.verificar();
   };
-  if (sessao) { $("#sair").onclick = () => { guarda.set("sessao", null); renderPerfil(); }; return; }
+  if (sessao) { $("#sair").onclick = () => { guarda.set("sessao", null); montarAbas(); atualizarBotaoPerfil(); renderPerfil(); }; return; }
   const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
   const auth = async (caminho, corpo) => {
     if (!cfg.url || !cfg.anonKey) { $("#login-estado").textContent = "Em breve."; return; }
@@ -534,8 +597,8 @@ async function renderPerfil() {
       body: JSON.stringify(corpo) });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && dados.access_token) {
-      guarda.set("sessao", { id: dados.user && dados.user.id, email: dados.user && dados.user.email, token: dados.access_token });
-      renderPerfil();
+      salvarSessao(dados.user || {}, dados.access_token);
+      montarAbas(); atualizarBotaoPerfil(); renderPerfil();
     } else if (r.ok) $("#login-estado").textContent =
       "Conta criada. Confira seu email para confirmar e depois entre.";
     else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
@@ -572,13 +635,15 @@ if (location.hash.includes("access_token=")) {
     fetch(cfgG.url.replace(/\/$/, "") + "/auth/v1/user", {
       headers: { apikey: cfgG.anonKey, Authorization: "Bearer " + token } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((u) => { if (u && u.id) guarda.set("sessao", { id: u.id, email: u.email || "", token }); })
+      .then((u) => { if (u && u.id) { salvarSessao(u, token); montarAbas(); atualizarBotaoPerfil(); if (abaAtual === "perfil") renderPerfil(); } })
       .catch(() => {});
   }
 }
 
 aplicarPersonalizacao();
 montarAbas();
+atualizarBotaoPerfil();
+completarSessao();
 livros().then(() => abrirAba("inicio")).catch(() => { $("#aba-inicio").innerHTML = "<div class='card'><p>Em breve.</p></div>"; });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
