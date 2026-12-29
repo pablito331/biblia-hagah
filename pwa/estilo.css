@@ -84,3 +84,7 @@ nav#abas .nav-perfil{display:none}
 .nav-perfil-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
 
 #devocional{display:grid;gap:12px}
+
+header .titulo{flex:1;min-width:0}
+#btn-igrejas{font-size:20px}
+@media(min-width:900px){#btn-igrejas{display:none}}

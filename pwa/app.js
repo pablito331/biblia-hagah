@@ -42,7 +42,7 @@ function referenciaPT(ref) {
 // ---------- abas ----------
 const ABAS = [
   ["inicio", "🏠", "Início"], ["biblia", "📖", "Bíblia"], ["planos", "🗓️", "Planos"],
-  ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"],
+  ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"], ["igrejas", "⛪", "Igrejas"],
 ];
 let abaAtual = "inicio";
 // Foto/nome do Google: vêm do user_metadata da sessão Supabase e ficam
@@ -191,10 +191,12 @@ async function abrirAba(id) {
   if (id === "planos") renderPlanos();
   if (id === "estudo" && window.HagahEstudo) HagahEstudo.render($("#aba-estudo"), { abrirVersiculo });
   if (id === "comunidade" && window.HagahComunidade) HagahComunidade.render($("#aba-comunidade"));
+  if (id === "igrejas" && window.HagahComunidade) HagahComunidade.renderIgrejas($("#aba-igrejas"));
   if (id === "perfil") renderPerfil();
   window.scrollTo(0, 0);
 }
 $("#btn-perfil").onclick = () => abrirAba("perfil");
+$("#btn-igrejas").onclick = () => abrirAba("igrejas");
 
 // ---------- sequência / continuar / medalhas ----------
 function registrarDia() {

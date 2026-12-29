@@ -11,9 +11,9 @@
 //   "Ver todos". Antes da primeira interação, o aviso prévio do Space.
 // - Avisos: tabela avisos, filtrados por audiência (vinculos_igreja) e
 //   validade; fechar guarda só neste aparelho. Sem aviso vigente, some.
-// - Igrejas por cidade: tabela igrejas; logado escolhe a minha igreja e
-//   segue outras congregações (vinculos_igreja membro/seguidor). Sem
-//   login, mostra a lista e pede para entrar no Perfil.
+// - Igrejas: tela própria fora da Comunidade (lupa no topo / item na
+//   navegação), busca por nome/cidade/denominação/pastor; logado escolhe
+//   a minha igreja e segue outras (vinculos_igreja membro/seguidor).
 // - Enviar devocional: só quem tem papel pastor/equipe/admin ativo na
 //   tabela papeis (respeitando o RLS: pastor envia para a igreja dele;
 //   geral só admin ou equipe com pode_gerenciar). Entra pendente.
@@ -488,7 +488,7 @@
       var texto = "Aqui na Comunidade, todo mundo vê quem curtiu e comentou — " +
         "primeiro quem é da sua igreja. Seu nome, cidade e igreja só aparecem " +
         "se você liberou no perfil.";
-      if (!ctx.minhaIgrejaId) texto += " Você ainda não escolheu sua igreja abaixo.";
+      if (!ctx.minhaIgrejaId) texto += " Você ainda não escolheu sua igreja — toque na lupa Igrejas.";
       caixa.appendChild(el("p", "muted", texto));
       var linha = el("div", "linha");
       linha.appendChild(botao("Entendi, pode publicar", null, function () {
@@ -697,7 +697,7 @@
   function secaoIgrejas(ctx, secao) {
     secao.innerHTML = "";
     var cartao = el("div", "card");
-    cartao.appendChild(el("h2", null, "Igrejas"));
+    cartao.appendChild(el("h2", null, "🔍 Buscar igrejas"));
     var corpo = el("div");
     corpo.appendChild(el("p", "muted", "Carregando…"));
     cartao.appendChild(corpo);
@@ -727,8 +727,9 @@
 
       var busca = el("input");
       busca.type = "search";
-      busca.placeholder = "Sua cidade";
-      busca.setAttribute("aria-label", "Buscar igreja pela cidade");
+      busca.placeholder = "Nome, cidade, denominação ou pastor";
+      busca.setAttribute("aria-label", "Buscar igreja por nome, cidade, denominação ou pastor");
+      busca.autocomplete = "off";
       var cidades = {};
       ctx.igrejas.forEach(function (i) { if (i.cidade) cidades[i.cidade] = true; });
       var listaCidades = el("datalist");
@@ -739,7 +740,14 @@
         listaCidades.appendChild(opcao);
       });
       busca.setAttribute("list", "hc-cidades");
-      corpo.appendChild(busca);
+      var linhaBusca = el("div", "hc-acoes");
+      linhaBusca.appendChild(busca);
+      var btnLimpar = botao("Limpar ✕", "secundario", function () {
+        busca.value = ""; desenharLista(); busca.focus();
+      });
+      btnLimpar.hidden = true;
+      linhaBusca.appendChild(btnLimpar);
+      corpo.appendChild(linhaBusca);
       corpo.appendChild(listaCidades);
 
       var status = el("p", "muted", mensagem || "");
@@ -756,12 +764,19 @@
       function desenharLista() {
         lista.innerHTML = "";
         var q = semAcento(busca.value.trim());
+        btnLimpar.hidden = !busca.value;
         var filtradas = ctx.igrejas.filter(function (i) {
-          return !q || semAcento(i.cidade).indexOf(q) >= 0 ||
-            semAcento(i.estado).indexOf(q) >= 0;
+          if (!q) return true;
+          var tudo = semAcento([i.nome, i.cidade, i.estado, i.denominacao,
+            i.endereco, i.detalhes].filter(Boolean).join(" "));
+          return q.split(/\s+/).every(function (parte) {
+            return tudo.indexOf(parte) >= 0;
+          });
         }).slice().sort(function (a, b) { return ordem(a) - ordem(b); });
+        lista.appendChild(el("p", "muted", filtradas.length +
+          (filtradas.length === 1 ? " igreja encontrada" : " igrejas encontradas")));
         if (!filtradas.length) {
-          lista.appendChild(el("p", null, "Nenhuma igreja nessa cidade ainda."));
+          lista.appendChild(el("p", null, "Nenhuma igreja encontrada nessa busca ainda."));
           return;
         }
         filtradas.forEach(function (igreja) {
@@ -1180,25 +1195,8 @@
   }
 
   // ---------- montagem ----------
-  function HagahComunidade(raiz) {
-    if (!raiz) return;
-    estilos();
-    var gen = ++geracao;
-    var ctx = novoContexto(raiz, gen);
-    raiz.innerHTML = "";
-    var secaoVersiculo = el("div");
-    var secaoAvisosEl = el("div");
-    var secaoIgrejasEl = el("div");
-    var secaoDevocionalEl = el("div");
-    raiz.appendChild(secaoVersiculo);
-    raiz.appendChild(secaoAvisosEl);
-    raiz.appendChild(secaoIgrejasEl);
-    raiz.appendChild(secaoDevocionalEl);
-
-    var redesenharIgrejas = secaoIgrejas(ctx, secaoIgrejasEl);
-
-    // Base em paralelo: livros, igrejas e (logado) perfil/vínculos/papéis.
-    var base = Promise.all([
+  function carregarBase(ctx, aoCarregar) {
+    return Promise.all([
       carregarLivros(),
       window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function"
         ? window.HagahSupabase.igrejas().catch(function () { return null; })
@@ -1227,19 +1225,44 @@
       (resultados[3] || []).forEach(function (v) { ctx.vinculos[v.igreja_id] = v.tipo; });
       ctx.papeis = resultados[4] || [];
       atualizarMinhaIgreja(ctx);
-      redesenharIgrejas();
-      secaoDevocional(ctx, secaoDevocionalEl);
+      if (aoCarregar) aoCarregar();
     });
+  }
 
-    // Versículo e avisos esperam a base (nomes de livros/igrejas e
-    // audiência dependem dela), mas não um ao outro.
-    base.then(function () {
-      if (!ctx.vivo()) return;
+  // Comunidade: versículo do dia e interação (igrejas moram na lupa).
+  function HagahComunidade(raiz) {
+    if (!raiz) return;
+    estilos();
+    var gen = ++geracao;
+    var ctx = novoContexto(raiz, gen);
+    raiz.innerHTML = "";
+    var secaoVersiculo = el("div");
+    var secaoAvisosEl = el("div");
+    var secaoDevocionalEl = el("div");
+    raiz.appendChild(secaoVersiculo);
+    raiz.appendChild(secaoAvisosEl);
+    raiz.appendChild(secaoDevocionalEl);
+    carregarBase(ctx, function () {
+      secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
       secaoAvisos(ctx, secaoAvisosEl);
     });
   }
 
+  // Tela própria de igrejas, aberta pela lupa (fora da Comunidade).
+  function renderIgrejas(raiz) {
+    if (!raiz) return;
+    estilos();
+    var gen = ++geracao;
+    var ctx = novoContexto(raiz, gen);
+    raiz.innerHTML = "";
+    var secao = el("div");
+    raiz.appendChild(secao);
+    var redesenhar = secaoIgrejas(ctx, secao);
+    carregarBase(ctx, function () { redesenhar(); });
+  }
+
   HagahComunidade.render = HagahComunidade;
+  HagahComunidade.renderIgrejas = renderIgrejas;
   window.HagahComunidade = HagahComunidade;
 })();
