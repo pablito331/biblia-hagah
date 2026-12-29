@@ -6,7 +6,7 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v3";
+const VERSAO = "hagah-pwa-v4";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
@@ -42,7 +42,7 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-// Card de atualização (atualizacao.js): botão Atualizar manda pular a espera.
+// Atualização manual (atualizacao.js): botão Atualizar manda pular a espera.
 self.addEventListener("message", (e) => {
   if (e.data && e.data.tipo === "PULAR_ESPERA") self.skipWaiting();
 });

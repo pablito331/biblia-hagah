@@ -498,7 +498,7 @@ async function renderPerfil() {
         <div class="linha"><button id="entrar">Entrar</button>
         <button class="secundario" id="criar-conta">Criar conta</button>
         <button class="secundario" id="entrar-google">Entrar com Google</button></div>
-        <p class="muted" id="login-estado">Sem conta, tudo fica guardado neste aparelho.</p>`}
+        <p class="muted" id="login-estado">${esc(sessionStorage.getItem("hagah-login-erro") || "Sem conta, tudo fica guardado neste aparelho.")}</p>`}
       <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || "")}"></label>
       <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade"></label>
       <label>Igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}"></label>
@@ -518,6 +518,11 @@ async function renderPerfil() {
         <option value="linear-gradient(160deg,#1c2733,#35506b)" ${pers.fundo === "linear-gradient(160deg,#1c2733,#35506b)" ? "selected" : ""}>Azul noite</option>
         <option value="linear-gradient(160deg,#3a2a1a,#7a5a33)" ${pers.fundo === "linear-gradient(160deg,#3a2a1a,#7a5a33)" ? "selected" : ""}>Terra</option></select></label>
       <p class="leitura">No princípio, Deus criou os céus e a terra.</p></div>
+    ${window.HagahAndroid ? "" : `<div class="card"><h2>Aplicativo Android</h2>
+      <p class="muted">Opcional. O PWA continua funcionando sem baixar nada.</p>
+      <div class="linha"><button class="secundario" id="baixar-android">Baixar para Android</button>
+      <button class="secundario" id="verificar-atualizacao">Verificar atualização</button></div>
+      <p class="muted" id="android-estado"></p></div>`}
     <div class="card"><h2>Créditos</h2>
       <p class="muted">BLIVRE (CC BY 3.0 BR) · ONBV (CC BY-SA 4.0) · Original STEPBible (CC BY 4.0) ·
       Comentário Bob Utley · Devocionais Charles Haddon Spurgeon (domínio público; tradução por IA marcada) ·
@@ -532,6 +537,31 @@ async function renderPerfil() {
   };
   ["pers-tema", "pers-cor", "pers-fonte", "pers-tamanho", "pers-fundo"].forEach((id) =>
     $("#" + id).onchange = salvarPers);
+  const baixarAndroid = $("#baixar-android");
+  if (baixarAndroid) baixarAndroid.onclick = async () => {
+    const estado = $("#android-estado");
+    baixarAndroid.disabled = true;
+    estado.textContent = "Procurando a versão Android mais recente…";
+    try {
+      // Só depois do toque da pessoa: APK da release mais recente do GitHub.
+      const r = await fetch("https://api.github.com/repos/pablito331/biblia-hagah/releases/latest",
+        { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) throw new Error("sem-release");
+      const release = await r.json();
+      const apk = (release.assets || []).find((a) => /\.apk$/i.test(a.name || ""));
+      if (!apk || !apk.browser_download_url) throw new Error("sem-apk");
+      estado.textContent = `Baixando ${release.tag_name || "a versão mais recente"}…`;
+      location.href = apk.browser_download_url;
+    } catch {
+      estado.textContent = "Ainda não há versão Android publicada nas Releases.";
+      baixarAndroid.disabled = false;
+    }
+  };
+  const verificarAtualizacao = $("#verificar-atualizacao");
+  if (verificarAtualizacao) verificarAtualizacao.onclick = () => {
+    $("#android-estado").textContent = "Verificando…";
+    if (window.HagahAtualizacao) window.HagahAtualizacao.verificar();
+  };
   if (sessao) { $("#sair").onclick = () => { guarda.set("sessao", null); renderPerfil(); }; return; }
   const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
   const auth = async (caminho, corpo) => {
@@ -553,12 +583,21 @@ async function renderPerfil() {
     { email: $("#login-email").value, password: $("#login-senha").value });
   $("#entrar-google").onclick = () => {
     if (!cfg.url) { $("#login-estado").textContent = "Em breve."; return; }
+    // URL canônica do PWA: precisa bater com Site URL/Redirect URLs do Supabase,
+    // sem index.html, query ou fragmento da tela atual.
+    const retorno = new URL("./", location.href).href;
     location.href = cfg.url.replace(/\/$/, "") +
-      "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(location.href);
+      "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(retorno);
   };
 }
 
-// retorno do login Google (token no fragmento)
+// retorno do login Google (token ou erro no fragmento)
+if (location.hash.includes("error=") || location.hash.includes("error_description=")) {
+  const p = new URLSearchParams(location.hash.slice(1));
+  try { sessionStorage.setItem("hagah-login-erro",
+    p.get("error_description") || p.get("error") || "Não foi possível entrar com Google."); } catch {}
+  history.replaceState(null, "", location.pathname);
+}
 if (location.hash.includes("access_token=")) {
   const p = new URLSearchParams(location.hash.slice(1));
   const token = p.get("access_token");
