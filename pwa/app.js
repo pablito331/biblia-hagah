@@ -1,76 +1,429 @@
-// Bíblia Hagah PWA — casca instalável (iPhone/Android/desktop).
-// Lê o catálogo e o conteúdo dinâmico do Drive pelos IDs de config.js
-// (gerado no deploy a partir de Secrets/Variables; nada de segredo no código).
-// A leitura completa vem do mesmo conteúdo do Space piloto/APK; aqui a base
-// offline (BLIVRE+ONBV) e os módulos baixados ficam no cache do service worker.
-const cfg = window.HAGAH_CONFIG || { drive: {}, baseEmbutida: [] };
-const driveUrl = (id) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+// Bíblia Hagah PWA — leitura completa BLIVRE+ONBV, Início, Planos, Perfil.
+// Dados reais em dados/ (exportados do banco); módulos extras via catálogo/Drive.
+// Sem mock: o que não está disponível some ou fica "Em breve.".
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const guarda = {
+  get(k, padrao) { try { const v = localStorage.getItem("hagah_" + k); return v ? JSON.parse(v) : padrao; } catch { return padrao; } },
+  set(k, v) { try { localStorage.setItem("hagah_" + k, JSON.stringify(v)); } catch {} },
+};
+const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-async function buscarJson(id) {
-  if (!id) return null;
-  const r = await fetch(driveUrl(id));
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+let LIVROS = [];
+const cacheLivro = {};
+async function livros() {
+  if (!LIVROS.length) LIVROS = await (await fetch("dados/livros.json")).json();
+  return LIVROS;
+}
+async function livroDados(traducao, codigo) {
+  const chave = traducao + "/" + codigo;
+  if (!cacheLivro[chave]) cacheLivro[chave] = await (await fetch(`dados/${traducao}/${codigo}.json`)).json();
+  return cacheLivro[chave]; // {capitulos:[[versos...],...]}
+}
+const nomeLivro = (cod) => (LIVROS.find((l) => l.codigo === cod) || {}).nome || cod;
+async function textoVersiculo(traducao, cod, cap, ver) {
+  const d = await livroDados(traducao, cod);
+  return ((d.capitulos[cap - 1] || [])[ver - 1]) || "";
 }
 
-function texto(el, valor) { if (el) el.textContent = valor; }
+// ---------- abas ----------
+const ABAS = [
+  ["inicio", "🏠", "Início"], ["biblia", "📖", "Bíblia"], ["planos", "🗓️", "Planos"],
+  ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"],
+];
+let abaAtual = "inicio";
+function montarAbas() {
+  $("#abas").innerHTML = ABAS.map(([id, g, n]) =>
+    `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("");
+  $("#abas").querySelectorAll("button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
+}
+async function abrirAba(id) {
+  abaAtual = id;
+  document.querySelectorAll(".aba").forEach((s) => s.hidden = s.id !== "aba-" + id);
+  montarAbas();
+  if (id === "inicio") renderInicio();
+  if (id === "biblia") renderBiblia();
+  if (id === "planos") renderPlanos();
+  if (id === "estudo" && window.HagahEstudo) HagahEstudo.render($("#aba-estudo"), { abrirVersiculo });
+  if (id === "comunidade" && window.HagahComunidade) HagahComunidade.render($("#aba-comunidade"));
+  if (id === "perfil") renderPerfil();
+  window.scrollTo(0, 0);
+}
+$("#btn-perfil").onclick = () => abrirAba("perfil");
 
-async function carregar() {
-  const estado = document.getElementById("biblioteca-estado");
-  const lista = document.getElementById("biblioteca");
+// ---------- sequência / continuar / medalhas ----------
+function registrarDia() {
+  const dias = guarda.get("dias", []);
+  const h = hojeISO();
+  if (!dias.includes(h)) { dias.push(h); guarda.set("dias", dias.slice(-400)); }
+  let seq = 0; const d = new Date(h + "T12:00:00");
+  while (dias.includes(d.toLocaleDateString("sv-SE"))) { seq++; d.setDate(d.getDate() - 1); }
+  return { seq, total: dias.length };
+}
+
+// ---------- Início ----------
+async function devocionalDeHoje() {
+  const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const mm = String(agora.getMonth() + 1).padStart(2, "0");
   try {
-    const catalogo = await buscarJson(cfg.drive.catalogoMestreId);
-    if (!catalogo) {
-      texto(estado, "Catálogo ainda não configurado nesta publicação.");
-    } else {
-      const modulos = catalogo.modulos || [];
-      texto(estado, `${modulos.length} módulos no catálogo (versão ${catalogo.versao_catalogo}). Toque para baixar e guardar offline.`);
-      lista.innerHTML = "";
-      for (const m of modulos.slice(0, 200)) {
-        const li = document.createElement("li");
-        const mb = m.tamanho_bytes ? ` · ${(m.tamanho_bytes / 1048576).toFixed(1)} MB` : "";
-        li.textContent = `${m.nome || m.id} (${m.tipo || "módulo"})${mb}${m.embutido_no_apk ? " · já vem no app" : ""}`;
-        lista.appendChild(li);
-      }
+    const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
+    const dia = agora.getDate();
+    const lista = (mes.spurgeon || []).filter((d) => d.dia === dia);
+    return { manha: lista.find((d) => d.periodo === "manha"), noite: lista.find((d) => d.periodo === "noite") };
+  } catch { return null; }
+}
+async function renderInicio() {
+  const el = $("#aba-inicio");
+  const { seq, total } = registrarDia();
+  const cont = guarda.get("continuar", null);
+  const medalhas = [[7, "🥉 7 dias"], [30, "🥈 30 dias"], [100, "🥇 100 dias"], [365, "👑 1 ano"]]
+    .filter(([n]) => total >= n).map(([, t]) => `<span class="selo">${t}</span>`).join(" ");
+  el.innerHTML = `
+    <div class="card"><div class="linha"><strong>🔥 ${seq} ${seq === 1 ? "dia" : "dias"} seguidos</strong>
+      <span class="espaco"></span>${medalhas}</div>
+      ${cont ? `<p class="muted">Continuar de onde parou</p>
+      <button id="continuar">${esc(nomeLivro(cont.livro))} ${cont.capitulo} · ${esc(cont.traducao.toUpperCase())}</button>` : ""}
+    </div>
+    <div id="vdia"></div><div id="devocional"></div><div id="avisos-inicio"></div>
+    <div class="card"><h2>Arquivo de devocionais</h2>
+      <div class="linha"><input type="date" id="arq-data" style="width:auto">
+      <button class="secundario" id="arq-buscar">Abrir</button></div>
+      <div id="arq-resultado"></div></div>`;
+  if (cont) $("#continuar").onclick = () => abrirVersiculo(cont.livro, cont.capitulo, cont.versiculo || 1, cont.traducao);
+  // versículo do dia (YouVersion via Supabase, cache diário no servidor)
+  if (window.HagahSupabase && HagahSupabase.ativo) {
+    const v = await HagahSupabase.versiculoDoDia().catch(() => null);
+    if (v && (v.texto || v.text)) {
+      $("#vdia").innerHTML = `<div class="card"><h2>Versículo do dia</h2>
+        ${v.imagem_url || v.image_url ? `<img class="capa" src="${esc(v.imagem_url || v.image_url)}" alt="">` : ""}
+        <p class="leitura">${esc(v.texto || v.text)}</p>
+        <p class="muted">${esc(v.referencia || v.reference || "")} · ${esc(v.traducao || "NVI")}</p>
+        <div class="linha"><button class="secundario" id="vd-curtir">❤️ Curtir</button>
+        <button class="secundario" id="vd-compartilhar">Compartilhar</button></div></div>`;
+      $("#vd-curtir").onclick = (e) => { e.target.textContent = "❤️ Curtido"; };
+      $("#vd-compartilhar").onclick = () => compartilhar(`${v.texto || v.text} — ${v.referencia || ""}`);
     }
-  } catch {
-    texto(estado, "Sem conexão agora — mostrando o que já está guardado no aparelho.");
+    const avisos = await HagahSupabase.avisos().catch(() => null);
+    const vigentes = (avisos || []).filter((a) => !a.valido_ate || a.valido_ate >= hojeISO());
+    if (vigentes.length) $("#avisos-inicio").innerHTML = vigentes.map((a) =>
+      `<div class="card"><h2>${a.convite ? "✉️ " : "📣 "}${esc(a.titulo)}</h2><p>${esc(a.texto)}</p></div>`).join("");
   }
-
-  try {
-    const [igrejas, avisos] = await Promise.all([
-      buscarJson(cfg.drive.igrejasId).catch(() => null),
-      buscarJson(cfg.drive.avisosId).catch(() => null)
-    ]);
-    const caixa = document.getElementById("igrejas");
-    const itens = (igrejas && igrejas.itens) || [];
-    caixa.innerHTML = itens.length
-      ? "<ul>" + itens.map((i) => `<li>${i.nome} — ${i.cidade}/${i.uf || ""}</li>`).join("") + "</ul>"
-      : "<p>Nenhuma igreja cadastrada ainda.</p>";
-    const hoje = document.getElementById("hoje");
-    const vigentes = ((avisos && avisos.itens) || []).filter((a) => !a.fim || new Date(a.fim) >= new Date());
-    hoje.innerHTML = vigentes.length
-      ? vigentes.map((a) => `<p><strong>${a.titulo}</strong><br>${a.texto}</p>`).join("")
-      : "<p>Devocional de hoje e avisos aparecem aqui.</p>";
-  } catch {
-    texto(document.getElementById("igrejas"), "Sem conexão agora.");
+  // devocional nosso (Spurgeon, humano; tradução por IA marcada), recolhido
+  const dev = await devocionalDeHoje();
+  if (dev) {
+    const manha = dev.manha || dev.morning || dev;
+    const base = (manha.livro || manha.livro_codigo) ? await textoVersiculo("blivre", manha.livro || manha.livro_codigo, manha.capitulo, manha.versiculo_inicio || 1).catch(() => "") : "";
+    $("#devocional").innerHTML = `<div class="card"><h2>Devocional de hoje</h2>
+      ${base ? `<p class="leitura">${esc(base)}</p><p class="muted">${esc(manha.referencia || "")} · BLIVRE</p>` : ""}
+      <button class="secundario" id="dev-abrir">Ler o devocional</button>
+      <div id="dev-texto" hidden>
+        ${manha.titulo || manha.titulo_pt ? `<h3>${esc(manha.titulo || manha.titulo_pt)}</h3>` : ""}
+        <p>${esc(manha.texto || manha.texto_pt || "").replace(/\n+/g, "</p><p>")}</p>
+        <p class="muted">${esc(manha.autor || "Charles Haddon Spurgeon")}</p>
+        <span class="selo">${esc(manha.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
+      </div></div>`;
+    $("#dev-abrir").onclick = (e) => {
+      const t = $("#dev-texto"); t.hidden = !t.hidden;
+      e.target.textContent = t.hidden ? "Ler o devocional" : "Fechar";
+    };
   }
+  $("#arq-buscar").onclick = async () => {
+    const data = $("#arq-data").value; if (!data) return;
+    const [, mm, dd] = data.split("-");
+    try {
+      const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
+      const m = (mes.spurgeon || []).find((d) => d.dia === Number(dd) && d.periodo === "manha");
+      $("#arq-resultado").innerHTML = m
+        ? `<h3>${esc(m.titulo || m.referencia || "")}</h3><p>${esc(m.texto || m.texto_pt || "")}</p>
+           <p class="muted">${esc(m.autor || "Charles Haddon Spurgeon")}</p>
+           <span class="selo">Tradução por IA — sem revisão humana</span>`
+        : "<p>Em breve.</p>";
+    } catch { $("#arq-resultado").innerHTML = "<p>Em breve.</p>"; }
+  };
+}
+function compartilhar(texto) {
+  if (navigator.share) navigator.share({ text: texto }).catch(() => {});
+  else navigator.clipboard && navigator.clipboard.writeText(texto);
 }
 
-// Instalação: iOS mostra o passo a passo; navegadores com prompt ganham botão.
-const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-const instalado = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-if (!instalado) document.getElementById("instalar").hidden = false;
-let promptInstalar = null;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  promptInstalar = e;
-  const botao = document.getElementById("instalar-botao");
-  botao.hidden = false;
-  botao.onclick = async () => { await promptInstalar.prompt(); promptInstalar = null; botao.hidden = true; };
-});
+// ---------- Bíblia (leitura) ----------
+const leitura = Object.assign({ traducao: "blivre", livro: "GEN", capitulo: 1, versiculo: 0, comparar: "" },
+  guarda.get("leitura", {}));
+async function renderBiblia() {
+  const el = $("#aba-biblia");
+  await livros();
+  const livro = LIVROS.find((l) => l.codigo === leitura.livro) || LIVROS[0];
+  const dados = await livroDados(leitura.traducao, leitura.livro);
+  const caps = dados.capitulos.length;
+  if (leitura.capitulo > caps) leitura.capitulo = caps;
+  const versos = dados.capitulos[leitura.capitulo - 1] || [];
+  let versosComp = null;
+  if (leitura.comparar && leitura.comparar !== leitura.traducao) {
+    const dc = await livroDados(leitura.comparar, leitura.livro).catch(() => null);
+    versosComp = dc ? (dc.capitulos[leitura.capitulo - 1] || []) : null;
+  }
+  const marcacoes = guarda.get("marcacoes", {});
+  const htmlVersos = (lista, trad) => lista.map((t, i) => {
+    const chave = `${leitura.livro}.${leitura.capitulo}.${i + 1}`;
+    const cor = marcacoes[chave] && marcacoes[chave].cor;
+    return `<span class="vers ${leitura.versiculo === i + 1 ? "destacado" : ""}" data-ver="${i + 1}" data-trad="${trad}" ${cor ? `data-cor="${cor}"` : ""}><sup>${i + 1}</sup>${esc(t)}</span> `;
+  }).join("");
+  el.innerHTML = `
+    <div class="barra">
+      <select id="sel-livro" aria-label="Livro">${LIVROS.map((l) =>
+        `<option value="${l.codigo}" ${l.codigo === leitura.livro ? "selected" : ""}>${esc(l.nome)}</option>`).join("")}</select>
+      <select id="sel-cap" aria-label="Capítulo">${Array.from({ length: caps }, (_, i) =>
+        `<option ${i + 1 === leitura.capitulo ? "selected" : ""}>${i + 1}</option>`).join("")}</select>
+      <select id="sel-ver" aria-label="Versículo"><option value="0">Todos</option>${versos.map((_, i) =>
+        `<option value="${i + 1}" ${leitura.versiculo === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select>
+      <select id="sel-trad" aria-label="Tradução">
+        <option value="blivre" ${leitura.traducao === "blivre" ? "selected" : ""}>BLIVRE</option>
+        <option value="onbv" ${leitura.traducao === "onbv" ? "selected" : ""}>ONBV</option></select>
+      <select id="sel-comp" aria-label="Comparar com">
+        <option value="">Comparar…</option>
+        <option value="blivre" ${leitura.comparar === "blivre" ? "selected" : ""}>BLIVRE</option>
+        <option value="onbv" ${leitura.comparar === "onbv" ? "selected" : ""}>ONBV</option></select>
+      <button class="secundario" id="cap-ant">‹</button>
+      <button class="secundario" id="cap-prox">›</button>
+    </div>
+    <div class="card"><div class="linha"><input id="busca" placeholder="Buscar na Bíblia (sem acento serve)" style="flex:1">
+      <button id="btn-busca">Buscar</button></div><div id="resultados"></div></div>
+    <div class="card"><h2>${esc(livro.nome)} ${leitura.capitulo}</h2>
+      ${versosComp ? `<div class="comparar"><div><p class="muted">${leitura.traducao.toUpperCase()}</p>
+        <p class="leitura">${htmlVersos(versos, leitura.traducao)}</p></div>
+        <div><p class="muted">${leitura.comparar.toUpperCase()}</p>
+        <p class="leitura">${htmlVersos(versosComp, leitura.comparar)}</p></div></div>`
+      : `<p class="leitura">${htmlVersos(versos, leitura.traducao)}</p>`}
+      <div class="linha"><button class="secundario" id="cap-ant2">‹ Anterior</button><span class="espaco"></span>
+      <button class="secundario" id="cap-prox2">Próximo ›</button></div></div>`;
+  guarda.set("leitura", leitura);
+  guarda.set("continuar", { livro: leitura.livro, capitulo: leitura.capitulo, versiculo: leitura.versiculo, traducao: leitura.traducao });
+  const trocar = () => renderBiblia();
+  $("#sel-livro").onchange = (e) => { leitura.livro = e.target.value; leitura.capitulo = 1; leitura.versiculo = 0; trocar(); };
+  $("#sel-cap").onchange = (e) => { leitura.capitulo = Number(e.target.value); leitura.versiculo = 0; trocar(); };
+  $("#sel-ver").onchange = (e) => { leitura.versiculo = Number(e.target.value); trocar(); rolarVersiculo(); };
+  $("#sel-trad").onchange = (e) => { leitura.traducao = e.target.value; trocar(); };
+  $("#sel-comp").onchange = (e) => { leitura.comparar = e.target.value; guarda.set("comparar", leitura.comparar); trocar(); };
+  const passo = (d) => {
+    const idx = LIVROS.findIndex((l) => l.codigo === leitura.livro);
+    leitura.capitulo += d; leitura.versiculo = 0;
+    if (leitura.capitulo < 1 && idx > 0) { leitura.livro = LIVROS[idx - 1].codigo; leitura.capitulo = 999; }
+    if (leitura.capitulo > caps && idx < LIVROS.length - 1) { leitura.livro = LIVROS[idx + 1].codigo; leitura.capitulo = 1; }
+    trocar();
+  };
+  $("#cap-ant").onclick = $("#cap-ant2").onclick = () => passo(-1);
+  $("#cap-prox").onclick = $("#cap-prox2").onclick = () => passo(1);
+  el.querySelectorAll(".vers").forEach((v) => v.onclick = () =>
+    folhaVersiculo(leitura.livro, leitura.capitulo, Number(v.dataset.ver), v.dataset.trad));
+  $("#btn-busca").onclick = buscar;
+  $("#busca").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
+  rolarVersiculo();
+}
+function rolarVersiculo() {
+  if (!leitura.versiculo) return;
+  const v = $(`.vers[data-ver="${leitura.versiculo}"]`);
+  if (v) setTimeout(() => v.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+}
+async function abrirVersiculo(livro, capitulo, versiculo, traducao) {
+  await livros();
+  leitura.livro = livro; leitura.capitulo = capitulo; leitura.versiculo = versiculo || 0;
+  if (traducao) leitura.traducao = traducao;
+  abrirAba("biblia");
+}
+let indiceBusca = null;
+async function buscar() {
+  const termo = $("#busca").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const caixa = $("#resultados");
+  if (!termo) return;
+  caixa.innerHTML = "<p class='muted'>Buscando…</p>";
+  if (!indiceBusca) indiceBusca = await (await fetch("dados/busca-blivre.json")).json();
+  const itens = indiceBusca.versiculos || indiceBusca.itens || indiceBusca;
+  const achados = [];
+  for (const it of itens) {
+    const norm = Array.isArray(it) ? it[3] : (it.n || it.texto_norm || "");
+    if (norm && norm.includes(termo)) achados.push(it);
+    if (achados.length >= 60) break;
+  }
+  const linhas = [];
+  for (const it of achados) {
+    let cod, cap, ver;
+    if (Array.isArray(it)) { cod = LIVROS[it[0]].codigo; cap = it[1]; ver = it[2]; }
+    else { [cod, cap, ver] = (it.r || it.ref).split("."); }
+    const texto = await textoVersiculo("blivre", cod, Number(cap), Number(ver)).catch(() => "");
+    linhas.push(`<div class="resultado" data-cod="${cod}" data-cap="${cap}" data-ver="${ver}">
+      <strong>${esc(nomeLivro(cod))} ${cap}:${ver}</strong><br>${esc(texto)}</div>`);
+  }
+  caixa.innerHTML = linhas.length ? linhas.join("") : "<p>Nenhum versículo encontrado.</p>";
+  caixa.querySelectorAll(".resultado").forEach((r) => r.onclick = () =>
+    abrirVersiculo(r.dataset.cod, Number(r.dataset.cap), Number(r.dataset.ver), "blivre"));
+}
 
+// ---------- folha do versículo (compacta, sem teclado ao abrir) ----------
+async function folhaVersiculo(cod, cap, ver, traducao) {
+  const texto = await textoVersiculo(traducao, cod, cap, ver);
+  const chave = `${cod}.${cap}.${ver}`;
+  const marcacoes = guarda.get("marcacoes", {});
+  const notas = guarda.get("notas", {});
+  const m = marcacoes[chave] || {};
+  const folha = $("#folha");
+  folha.hidden = false;
+  folha.innerHTML = `
+    <div class="linha"><span class="ref">${esc(nomeLivro(cod))} ${cap}:${ver}</span>
+      <span class="selo">${traducao.toUpperCase()}</span><span class="espaco"></span>
+      <button class="icone" id="folha-fechar">✕</button></div>
+    <p class="leitura">${esc(texto)}</p>
+    <div class="linha">
+      ${["amarelo", "verde", "azul", "rosa"].map((c) =>
+        `<button class="cor" data-cor="${c}" style="background:${{ amarelo: "#ffeb78", verde: "#8cdc8c", azul: "#8cbeff", rosa: "#ffaac8" }[c]}" aria-label="Marcar ${c}"></button>`).join("")}
+      <button class="chip" id="f-fav">${m.favorito ? "★ Favorito" : "☆ Favoritar"}</button>
+      <button class="chip" id="f-anotar">Anotar</button>
+      <button class="chip" id="f-copiar">Copiar</button>
+      <button class="chip" id="f-compartilhar">Compartilhar</button>
+      <button class="chip" id="f-original">Ver no Original</button>
+    </div>
+    <div id="f-nota" hidden><textarea id="f-nota-texto" rows="3" placeholder="Sua anotação (privada)">${esc(notas[chave] || "")}</textarea>
+      <div class="linha"><button id="f-nota-salvar">Salvar anotação</button></div></div>
+    ${notas[chave] ? `<p class="muted">📝 ${esc(notas[chave])}</p>` : ""}`;
+  $("#folha-fechar").onclick = () => folha.hidden = true;
+  folha.querySelectorAll(".cor").forEach((b) => b.onclick = () => {
+    marcacoes[chave] = Object.assign({}, m, { cor: m.cor === b.dataset.cor ? null : b.dataset.cor });
+    guarda.set("marcacoes", marcacoes); folha.hidden = true; renderBiblia();
+  });
+  $("#f-fav").onclick = () => {
+    marcacoes[chave] = Object.assign({}, m, { favorito: !m.favorito });
+    guarda.set("marcacoes", marcacoes); folhaVersiculo(cod, cap, ver, traducao);
+  };
+  $("#f-anotar").onclick = () => { $("#f-nota").hidden = false; $("#f-nota-texto").focus(); };
+  $("#f-nota-salvar").onclick = () => {
+    notas[chave] = $("#f-nota-texto").value.trim();
+    guarda.set("notas", notas); folhaVersiculo(cod, cap, ver, traducao);
+  };
+  $("#f-copiar").onclick = () => navigator.clipboard && navigator.clipboard.writeText(`${texto} — ${nomeLivro(cod)} ${cap}:${ver}`);
+  $("#f-compartilhar").onclick = () => compartilhar(`${texto} — ${nomeLivro(cod)} ${cap}:${ver}`);
+  $("#f-original").onclick = () => {
+    folha.hidden = true;
+    abrirAba("estudo");
+    if (window.HagahEstudo && HagahEstudo.abrirOriginal) HagahEstudo.abrirOriginal(cod, cap, ver);
+  };
+}
+
+// ---------- Planos ----------
+const PLANOS = [
+  ["biblia-1-ano", "Bíblia em 1 ano", 365], ["biblia-90", "Bíblia em 90 dias", 90],
+  ["nt-90", "Novo Testamento em 90 dias", 90], ["salmos-30", "Salmos em 30 dias", 30],
+  ["proverbios-31", "Provérbios em 31 dias", 31], ["evangelhos", "Evangelhos", 89],
+  ["cronologico", "Cronológico", 365],
+];
+function renderPlanos() {
+  const prog = guarda.get("planos", {});
+  $("#aba-planos").innerHTML = PLANOS.map(([id, nome, dias]) => {
+    const feitos = (prog[id] || []).length;
+    return `<div class="card"><h2>${nome}</h2>
+      <progress max="${dias}" value="${feitos}"></progress>
+      <p class="muted">${feitos} de ${dias} dias</p>
+      <div class="linha"><button data-plano="${id}">${feitos ? "Continuar" : "Começar"}</button>
+      ${feitos < dias ? `<button class="secundario" data-marcar="${id}">Marcar hoje como lido</button>` : "<span class='selo'>Concluído 🎉</span>"}
+      </div></div>`;
+  }).join("") + `<div class="card"><h2>Clube do livro bíblico</h2><p class="muted">Ler um livro juntos, com meta semanal e comentários do grupo.</p><p>Em breve.</p></div>`;
+  $("#aba-planos").querySelectorAll("[data-marcar]").forEach((b) => b.onclick = () => {
+    const p = guarda.get("planos", {}); const id = b.dataset.marcar;
+    p[id] = p[id] || []; if (!p[id].includes(hojeISO())) p[id].push(hojeISO());
+    guarda.set("planos", p); renderPlanos();
+  });
+  $("#aba-planos").querySelectorAll("[data-plano]").forEach((b) => b.onclick = () => abrirAba("biblia"));
+}
+
+// ---------- Perfil / personalização / login ----------
+function aplicarPersonalizacao() {
+  const p = guarda.get("personalizacao", {});
+  if (p.tema && p.tema !== "aparelho") document.documentElement.dataset.tema = p.tema;
+  else delete document.documentElement.dataset.tema;
+  if (p.cor) document.documentElement.style.setProperty("--verde", p.cor);
+  if (p.fonte) document.documentElement.style.setProperty("--fonte-leitura", p.fonte);
+  if (p.tamanho) document.documentElement.style.setProperty("--tam-leitura", p.tamanho + "px");
+  if (p.fundo) document.body.style.background = p.fundo;
+}
+async function renderPerfil() {
+  const perfil = guarda.get("perfil", {});
+  const pers = guarda.get("personalizacao", {});
+  const sessao = guarda.get("sessao", null);
+  $("#aba-perfil").innerHTML = `
+    <div class="card"><h2>Perfil</h2>
+      ${sessao ? `<p>Conectado como <strong>${esc(sessao.email || "")}</strong></p>
+        <button class="secundario" id="sair">Sair</button>`
+      : `<label>Email<input id="login-email" type="email" autocomplete="email"></label>
+        <label>Senha<input id="login-senha" type="password" autocomplete="current-password"></label>
+        <div class="linha"><button id="entrar">Entrar</button>
+        <button class="secundario" id="criar-conta">Criar conta</button>
+        <button class="secundario" id="entrar-google">Entrar com Google</button></div>
+        <p class="muted" id="login-estado">Sem conta, tudo fica guardado neste aparelho.</p>`}
+      <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || "")}"></label>
+      <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade"></label>
+      <label>Igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}"></label>
+      <button id="perfil-salvar">Salvar perfil</button></div>
+    <div class="card"><h2>Personalização</h2>
+      <label>Tema<select id="pers-tema">
+        ${[["aparelho", "Do aparelho"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, n]) =>
+          `<option value="${v}" ${pers.tema === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Cor dos botões<input id="pers-cor" type="color" value="${esc(pers.cor || "#556b2f")}"></label>
+      <label>Fonte da leitura<select id="pers-fonte">
+        ${[["Georgia,serif", "Clássica"], ["system-ui,sans-serif", "Moderna"], ["'Times New Roman',serif", "Times"]].map(([v, n]) =>
+          `<option value="${v}" ${pers.fonte === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Tamanho da letra<input id="pers-tamanho" type="range" min="15" max="28" value="${pers.tamanho || 19}"></label>
+      <label>Plano de fundo<select id="pers-fundo">
+        <option value="">Padrão</option>
+        <option value="linear-gradient(160deg,#2e3d1e,#556b2f)" ${pers.fundo ? "selected" : ""}>Verde Hagah</option>
+        <option value="linear-gradient(160deg,#1c2733,#35506b)">Azul noite</option>
+        <option value="linear-gradient(160deg,#3a2a1a,#7a5a33)">Terra</option></select></label>
+      <p class="leitura">No princípio, Deus criou os céus e a terra.</p></div>
+    <div class="card"><h2>Créditos</h2>
+      <p class="muted">BLIVRE (CC BY 3.0 BR) · ONBV (CC BY-SA 4.0) · Original STEPBible (CC BY 4.0) ·
+      Comentário Bob Utley · Devocionais Charles Haddon Spurgeon (domínio público; tradução por IA marcada) ·
+      Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
+  $("#perfil-salvar").onclick = () => {
+    guarda.set("perfil", { nome: $("#perfil-nome").value, cidade: $("#perfil-cidade").value, igreja: $("#perfil-igreja").value });
+  };
+  const salvarPers = () => {
+    guarda.set("personalizacao", { tema: $("#pers-tema").value, cor: $("#pers-cor").value,
+      fonte: $("#pers-fonte").value, tamanho: Number($("#pers-tamanho").value), fundo: $("#pers-fundo").value });
+    aplicarPersonalizacao();
+  };
+  ["pers-tema", "pers-cor", "pers-fonte", "pers-tamanho", "pers-fundo"].forEach((id) =>
+    $("#" + id).onchange = salvarPers);
+  if (sessao) { $("#sair").onclick = () => { guarda.set("sessao", null); renderPerfil(); }; return; }
+  const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
+  const auth = async (caminho, corpo) => {
+    if (!cfg.url || !cfg.anonKey) { $("#login-estado").textContent = "Em breve."; return; }
+    const r = await fetch(cfg.url.replace(/\/$/, "") + caminho, {
+      method: "POST", headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo) });
+    const dados = await r.json().catch(() => ({}));
+    if (r.ok && dados.access_token) {
+      guarda.set("sessao", { email: dados.user && dados.user.email, token: dados.access_token });
+      renderPerfil();
+    } else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
+  };
+  $("#entrar").onclick = () => auth("/auth/v1/token?grant_type=password",
+    { email: $("#login-email").value, password: $("#login-senha").value });
+  $("#criar-conta").onclick = () => auth("/auth/v1/signup",
+    { email: $("#login-email").value, password: $("#login-senha").value });
+  $("#entrar-google").onclick = () => {
+    if (!cfg.url) { $("#login-estado").textContent = "Em breve."; return; }
+    location.href = cfg.url.replace(/\/$/, "") +
+      "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(location.href);
+  };
+}
+
+// retorno do login Google (token no fragmento)
+if (location.hash.includes("access_token=")) {
+  const p = new URLSearchParams(location.hash.slice(1));
+  guarda.set("sessao", { email: "", token: p.get("access_token") });
+  history.replaceState(null, "", location.pathname);
+}
+
+aplicarPersonalizacao();
+montarAbas();
+livros().then(() => abrirAba("inicio")).catch(() => { $("#aba-inicio").innerHTML = "<div class='card'><p>Em breve.</p></div>"; });
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
-carregar();

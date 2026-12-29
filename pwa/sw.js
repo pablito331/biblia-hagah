@@ -6,13 +6,13 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v1";
+const VERSAO = "hagah-pwa-v2";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
 
 const ARQUIVOS_SHELL = [
-  "./", "./index.html", "./app.js", "./estilo.css",
+  "./", "./index.html", "./app.js", "./supabase.js", "./estudo.js", "./comunidade.js", "./atualizacao.js", "./dados/livros.json", "./estilo.css",
   "./manifest.webmanifest", "./config.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
   "./icons/apple-touch-icon.png", "./icons/icon.svg"
@@ -40,8 +40,13 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
+// Card de atualização (atualizacao.js): botão Atualizar manda pular a espera.
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.tipo === "PULAR_ESPERA") self.skipWaiting();
+});
+
 const ehDinamico = (url) =>
-  /catalogo-mestre|igrejas\.json|avisos\.json|devocionais-aprovados\.json|trocas\.json/.test(url.pathname) ||
+  /catalogo-mestre|igrejas\.json|avisos\.json|devocionais-aprovados\.json|trocas\.json|versao\.json/.test(url.pathname) ||
   url.hostname.endsWith("googleapis.com") || url.hostname.endsWith("googleusercontent.com");
 const ehModulo = (url) => url.pathname.endsWith(".db.gz");
 

@@ -7,7 +7,6 @@
 <meta name="description" content="Bíblia para a igreja: leitura, original, estudos, devocionais humanos e comunidade.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#556b2f">
-<!-- iPhone / Safari -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hagah">
@@ -17,43 +16,28 @@
 </head>
 <body>
 <header>
-  <img src="icons/icon.svg" alt="" width="44" height="44">
-  <div><h1>Bíblia Hagah</h1><p>הגה · meditar na Palavra</p></div>
+  <img src="icons/icon.svg" alt="" width="40" height="40">
+  <div class="titulo"><h1>Bíblia Hagah</h1><p>הגה · meditar na Palavra</p></div>
+  <button id="btn-perfil" class="icone" aria-label="Perfil">👤</button>
 </header>
 
 <main>
-  <section id="instalar" hidden>
-    <h2>Instalar no iPhone</h2>
-    <ol>
-      <li>Toque em <strong>Compartilhar</strong> no Safari (quadrado com seta para cima).</li>
-      <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
-      <li>Toque em <strong>Adicionar</strong>. O Hagah abre como aplicativo, com ícone próprio.</li>
-    </ol>
-    <button id="instalar-botao" hidden>Instalar aplicativo</button>
-  </section>
-
-  <section>
-    <h2>Hoje</h2>
-    <div id="hoje"><p>Carregando…</p></div>
-  </section>
-
-  <section>
-    <h2>Biblioteca</h2>
-    <p id="biblioteca-estado">Verificando o catálogo…</p>
-    <ul id="biblioteca"></ul>
-  </section>
-
-  <section>
-    <h2>Igrejas</h2>
-    <div id="igrejas"><p>Carregando…</p></div>
-  </section>
+  <section id="aba-inicio" class="aba"></section>
+  <section id="aba-biblia" class="aba" hidden></section>
+  <section id="aba-planos" class="aba" hidden></section>
+  <section id="aba-estudo" class="aba" hidden></section>
+  <section id="aba-comunidade" class="aba" hidden></section>
+  <section id="aba-perfil" class="aba" hidden></section>
 </main>
 
-<nav aria-label="Abas">
-  <span>Início</span><span>Bíblia</span><span>Planos</span><span>Estudo</span><span>Comunidade</span>
-</nav>
+<div id="folha" hidden></div>
+<nav id="abas" aria-label="Abas"></nav>
 
 <script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="estudo.js"></script>
+<script src="comunidade.js"></script>
 <script src="app.js"></script>
+<script src="atualizacao.js"></script>
 </body>
 </html>
