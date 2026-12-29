@@ -1,0 +1,54 @@
+name: Publicar PWA (GitHub Pages)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["pwa/**", ".github/workflows/pages.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar config.js a partir de Secrets/Variables (sem segredo no código)
+        env:
+          DRIVE_CATALOGO_MESTRE_ID: ${{ secrets.DRIVE_CATALOGO_MESTRE_ID }}
+          DRIVE_IGREJAS_ID: ${{ secrets.DRIVE_IGREJAS_ID }}
+          DRIVE_AVISOS_ID: ${{ secrets.DRIVE_AVISOS_ID }}
+          DRIVE_DEVOCIONAIS_APROVADOS_ID: ${{ secrets.DRIVE_DEVOCIONAIS_APROVADOS_ID }}
+          DRIVE_TROCAS_ID: ${{ secrets.DRIVE_TROCAS_ID }}
+        run: |
+          cat > pwa/config.js <<EOF
+          window.HAGAH_CONFIG = {
+            drive: {
+              catalogoMestreId: "$DRIVE_CATALOGO_MESTRE_ID",
+              igrejasId: "$DRIVE_IGREJAS_ID",
+              avisosId: "$DRIVE_AVISOS_ID",
+              devocionaisAprovadosId: "$DRIVE_DEVOCIONAIS_APROVADOS_ID",
+              trocasId: "$DRIVE_TROCAS_ID"
+            },
+            baseEmbutida: ["blivre", "onbv"]
+          };
+          EOF
+      - name: Gerar ícones PNG a partir do SVG (binários fora do repo)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
+          rsvg-convert -w 192 -h 192 pwa/icons/icon.svg -o pwa/icons/icon-192.png
+          rsvg-convert -w 512 -h 512 pwa/icons/icon.svg -o pwa/icons/icon-512.png
+          rsvg-convert -w 512 -h 512 pwa/icons/icon.svg -o pwa/icons/icon-maskable-512.png
+          rsvg-convert -w 180 -h 180 pwa/icons/icon.svg -o pwa/icons/apple-touch-icon.png
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pwa
+      - id: deployment
+        uses: actions/deploy-pages@v4
