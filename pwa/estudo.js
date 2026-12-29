@@ -173,7 +173,28 @@
         a.href = String(url); a.target = "_blank"; a.rel = "noopener";
         div.appendChild(a);
       }
+      var comp = el("button", "he-compartilhar", "Compartilhar");
+      comp.type = "button";
+      comp.addEventListener("click", function () { compartilharEstudo(item, titulo); });
+      div.appendChild(comp);
       caixa.appendChild(div);
+    }
+    // Compartilhar estudo com anotação própria opcional (privada só vai se incluir).
+    function compartilharEstudo(item, titulo) {
+      var chave = "hagah-nota-estudo-" + String((item && item.id) || titulo || "");
+      var nota = "";
+      try { nota = localStorage.getItem(chave) || ""; } catch (e) {}
+      var incluir = nota ? confirm("Incluir sua anotação neste compartilhamento?\n\n" + nota) : false;
+      var extra = prompt("Anotação para anexar (opcional, deixe vazio para não anexar):", incluir ? nota : "");
+      if (extra === null) return;
+      if (extra) { try { localStorage.setItem(chave, extra); } catch (e) {} }
+      var texto = primeiro(item, ["descricao", "resumo", "texto", "description"]) || titulo || "";
+      var autor = primeiro(item, ["autor", "fonte", "marcador"]) || "";
+      var selo = primeiro(item, ["selo", "licenca", "marcador_traducao"]) || "";
+      if (window.HagahCompartilhar && HagahCompartilhar.estudo) {
+        HagahCompartilhar.estudo({ titulo: String(titulo || "Estudo"), texto: String(texto),
+          autor: String(autor), selo: String(selo), anotacao: extra || "" });
+      }
     }
     function listaSimples(caixa, itens, render) {
       if (!itens || !itens.length) { emBreve(caixa); return; }
@@ -449,6 +470,12 @@
       voltar.addEventListener("click", mostrarGrade);
       var painel = el("div", "he-painel");
       painel.appendChild(el("h3", null, card.titulo));
+      var compPainel = el("button", "he-compartilhar", "Compartilhar este estudo");
+      compPainel.type = "button";
+      compPainel.addEventListener("click", function () {
+        compartilharEstudo({ id: card.id, descricao: card.sub }, card.titulo);
+      });
+      painel.appendChild(compPainel);
       var corpo = el("div");
       corpo.appendChild(el("p", "he-meta", "Carregando…"));
       painel.appendChild(corpo);

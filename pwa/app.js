@@ -99,9 +99,17 @@ async function renderInicio() {
         <p class="leitura">${esc(v.texto || v.text)}</p>
         <p class="muted">${esc(v.referencia || v.reference || "")} · ${esc(v.traducao || "NVI")}</p>
         <div class="linha"><button class="secundario" id="vd-curtir">❤️ Curtir</button>
-        <button class="secundario" id="vd-compartilhar">Compartilhar</button></div></div>`;
+        <button class="secundario" id="vd-compartilhar">Compartilhar imagem</button>
+        <button class="secundario" id="vd-combo">Versículo + devocional</button></div></div>`;
       $("#vd-curtir").onclick = (e) => { e.target.textContent = "❤️ Curtido"; };
-      $("#vd-compartilhar").onclick = () => compartilhar(`${v.texto || v.text} — ${v.referencia || ""}`);
+      $("#vd-compartilhar").onclick = () => HagahCompartilhar.versiculo(v.texto || v.text, v.referencia || v.reference || "");
+      $("#vd-combo").onclick = async () => {
+        const dev = await devocionalDeHoje(); const m = dev && dev.manha;
+        if (m) HagahCompartilhar.combo({ versiculo: v.texto || v.text, referencia: v.referencia || "",
+          titulo: m.titulo, texto: m.texto, autor: m.autor || "Charles Haddon Spurgeon",
+          selo: m.marcador_traducao || "Tradução por IA — sem revisão humana" });
+        else HagahCompartilhar.versiculo(v.texto || v.text, v.referencia || "");
+      };
     }
     const avisos = await HagahSupabase.avisos().catch(() => null);
     const vigentes = (avisos || []).filter((a) => !a.valido_ate || a.valido_ate >= hojeISO());
@@ -121,7 +129,14 @@ async function renderInicio() {
         <p>${esc(manha.texto || manha.texto_pt || "").replace(/\n+/g, "</p><p>")}</p>
         <p class="muted">${esc(manha.autor || "Charles Haddon Spurgeon")}</p>
         <span class="selo">${esc(manha.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
+        <div class="linha"><button class="secundario" id="dev-compartilhar">Compartilhar devocional</button>
+        <button class="secundario" id="dev-combo">Versículo + devocional</button></div>
       </div></div>`;
+    const dadosDev = { titulo: manha.titulo, texto: manha.texto, autor: manha.autor || "Charles Haddon Spurgeon",
+      selo: manha.marcador_traducao || "Tradução por IA — sem revisão humana", referencia: manha.referencia };
+    $("#dev-compartilhar").onclick = () => HagahCompartilhar.devocional(dadosDev);
+    $("#dev-combo").onclick = () => HagahCompartilhar.combo(Object.assign(
+      { versiculo: base, referencia: manha.referencia }, dadosDev));
     $("#dev-abrir").onclick = (e) => {
       const t = $("#dev-texto"); t.hidden = !t.hidden;
       e.target.textContent = t.hidden ? "Ler o devocional" : "Fechar";
@@ -299,7 +314,7 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
     guarda.set("notas", notas); folhaVersiculo(cod, cap, ver, traducao);
   };
   $("#f-copiar").onclick = () => navigator.clipboard && navigator.clipboard.writeText(`${texto} — ${nomeLivro(cod)} ${cap}:${ver}`);
-  $("#f-compartilhar").onclick = () => compartilhar(`${texto} — ${nomeLivro(cod)} ${cap}:${ver}`);
+  $("#f-compartilhar").onclick = () => HagahCompartilhar.versiculo(texto, `${nomeLivro(cod)} ${cap}:${ver}`);
   $("#f-original").onclick = () => {
     folha.hidden = true;
     abrirAba("estudo");

@@ -12,7 +12,7 @@ const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
 
 const ARQUIVOS_SHELL = [
-  "./", "./index.html", "./app.js", "./supabase.js", "./estudo.js", "./comunidade.js", "./atualizacao.js", "./dados/livros.json", "./estilo.css",
+  "./", "./index.html", "./app.js", "./supabase.js", "./estudo.js", "./comunidade.js", "./compartilhar.js", "./atualizacao.js", "./dados/livros.json", "./estilo.css",
   "./manifest.webmanifest", "./config.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
   "./icons/apple-touch-icon.png", "./icons/icon.svg"
