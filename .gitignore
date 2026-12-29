@@ -1,0 +1,25 @@
+# segredos
+.env
+*.env
+*secret*
+*chave*
+credentials*
+# bancos e binários grandes (ficam no Drive)
+*.db
+*.db.gz
+*.db-shm
+*.db-wal
+*.zip
+*.apk
+*.aab
+modulos/
+modulos-estudos/
+fontes/
+__pycache__/
+# android
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+pwa/config.js
