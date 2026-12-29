@@ -1,0 +1,1738 @@
+{
+  "app": "Bíblia Hagah",
+  "colecao": "Estudos — Bob Utley",
+  "autor": "Dr. Bob Utley",
+  "fonte": "Bible Lessons International — freebiblecommentary.org",
+  "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+  "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+  "marcador": "Fonte humana — Bob Utley",
+  "modulos": [
+    {
+      "id": "utley-1joao",
+      "arquivo": "utley-1joao.db.gz",
+      "nome": "Comentário — 1 João (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "1JN"
+      ],
+      "secoes": 45,
+      "tamanho_bytes": 251859,
+      "tamanho_mb": 0.24,
+      "sha256": "4b4e1f5959d3b3aaa670a84de0c9b8b56ed8038edd04d5013c815089e5027e45"
+    },
+    {
+      "id": "utley-1pedro",
+      "arquivo": "utley-1pedro.db.gz",
+      "nome": "Comentário — 1 Pedro (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "1PE"
+      ],
+      "secoes": 58,
+      "tamanho_bytes": 306496,
+      "tamanho_mb": 0.29,
+      "sha256": "78510a55eb50e56d1a254c9b1f3a7ec64f02600329d9054dbcdc65822faa849c"
+    },
+    {
+      "id": "utley-1tessalonicenses",
+      "arquivo": "utley-1tessalonicenses.db.gz",
+      "nome": "Comentário — 1 Tessalonicenses (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "1TH"
+      ],
+      "secoes": 57,
+      "tamanho_bytes": 297652,
+      "tamanho_mb": 0.28,
+      "sha256": "d945191526515d6d4b26853ef07e59f9e316a6f6f726946327f61ba72a51e025"
+    },
+    {
+      "id": "utley-2joao",
+      "arquivo": "utley-2joao.db.gz",
+      "nome": "Comentário — 2 João (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "2JN"
+      ],
+      "secoes": 2,
+      "tamanho_bytes": 35183,
+      "tamanho_mb": 0.03,
+      "sha256": "ecb786fb02601c48c2535dc97f2a18b5f774b8268836aa9e2dc7cb8829417817"
+    },
+    {
+      "id": "utley-2pedro",
+      "arquivo": "utley-2pedro.db.gz",
+      "nome": "Comentário — 2 Pedro (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "2PE"
+      ],
+      "secoes": 32,
+      "tamanho_bytes": 263690,
+      "tamanho_mb": 0.25,
+      "sha256": "ad83a3ff6b8b7be5c53e2e03cf90c086383be693817dd859c27a7b10cbfbba67"
+    },
+    {
+      "id": "utley-2tessalonicenses",
+      "arquivo": "utley-2tessalonicenses.db.gz",
+      "nome": "Comentário — 2 Tessalonicenses (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "2TH"
+      ],
+      "secoes": 28,
+      "tamanho_bytes": 214931,
+      "tamanho_mb": 0.2,
+      "sha256": "394586d766fed22d98ab62c8599ab5ca346ce087491b66172836973f52a41a1d"
+    },
+    {
+      "id": "utley-3joao",
+      "arquivo": "utley-3joao.db.gz",
+      "nome": "Comentário — 3 João (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "3JN"
+      ],
+      "secoes": 3,
+      "tamanho_bytes": 118021,
+      "tamanho_mb": 0.11,
+      "sha256": "0091a68e722a1b011dfebe850565b5b10b726dfef6ebab65f7cabcd3c9f74a72"
+    },
+    {
+      "id": "utley-apocalipse",
+      "arquivo": "utley-apocalipse.db.gz",
+      "nome": "Comentário — Apocalipse (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "REV"
+      ],
+      "secoes": 59,
+      "tamanho_bytes": 650854,
+      "tamanho_mb": 0.62,
+      "sha256": "716b4f281e4e462b695aa71207edd6af180ce8807bf24948c3e04286b299b5dc"
+    },
+    {
+      "id": "utley-atos",
+      "arquivo": "utley-atos.db.gz",
+      "nome": "Comentário — Atos (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "ACT"
+      ],
+      "secoes": 264,
+      "tamanho_bytes": 1266375,
+      "tamanho_mb": 1.21,
+      "sha256": "19aa132f840380220d6b8000c331b7989320e55c448302089260b579f10b5ca1"
+    },
+    {
+      "id": "utley-deuteronomio",
+      "arquivo": "utley-deuteronomio.db.gz",
+      "nome": "Comentário — Deuteronômio (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "DEU"
+      ],
+      "secoes": 319,
+      "tamanho_bytes": 1155144,
+      "tamanho_mb": 1.1,
+      "sha256": "e8ae3fc042bbfa73b98dc0a62e5d13ac740145938199c5e63e75c87faf1d3db6"
+    },
+    {
+      "id": "utley-galatas",
+      "arquivo": "utley-galatas.db.gz",
+      "nome": "Comentário — Gálatas (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "GAL"
+      ],
+      "secoes": 74,
+      "tamanho_bytes": 454645,
+      "tamanho_mb": 0.43,
+      "sha256": "d630b5dcb8d08ba7250ff58372e8ff617051e2c1b1a7d18aa3d3c5baebbfd351"
+    },
+    {
+      "id": "utley-genesis",
+      "arquivo": "utley-genesis.db.gz",
+      "nome": "Comentário — Gênesis 1–11 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "GEN"
+      ],
+      "secoes": 53,
+      "tamanho_bytes": 279235,
+      "tamanho_mb": 0.27,
+      "sha256": "517ba9a32167f4364585dedb9b56f8d613c6568990552241bc824322692aa8ef"
+    },
+    {
+      "id": "utley-hebreus",
+      "arquivo": "utley-hebreus.db.gz",
+      "nome": "Comentário — Hebreus (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "HEB"
+      ],
+      "secoes": 118,
+      "tamanho_bytes": 658714,
+      "tamanho_mb": 0.63,
+      "sha256": "791beaa6eb57ec5158d8fdfbb1d3ffb6e2eccaeeaadad072e2b0c76bef597911"
+    },
+    {
+      "id": "utley-isaias",
+      "arquivo": "utley-isaias.db.gz",
+      "nome": "Comentário — Isaías (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "ISA"
+      ],
+      "secoes": 798,
+      "tamanho_bytes": 1940876,
+      "tamanho_mb": 1.85,
+      "sha256": "b9ce5a824603b8e6304e20aa61a7024a8263be5e2d120d3ab06aa4f6d4bb0968"
+    },
+    {
+      "id": "utley-joao",
+      "arquivo": "utley-joao.db.gz",
+      "nome": "Comentário — João (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "JHN"
+      ],
+      "secoes": 249,
+      "tamanho_bytes": 1098930,
+      "tamanho_mb": 1.05,
+      "sha256": "27163b622252347a82b72e726fff24969f9e62cc1365e6654e17737743f0b7fc"
+    },
+    {
+      "id": "utley-josue",
+      "arquivo": "utley-josue.db.gz",
+      "nome": "Comentário — Josué (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "JOS"
+      ],
+      "secoes": 9,
+      "tamanho_bytes": 66217,
+      "tamanho_mb": 0.06,
+      "sha256": "05774aaa286cb88aa15175357a909fcda2b1624ba9ecc28f5516fd61b0266591"
+    },
+    {
+      "id": "utley-marcos",
+      "arquivo": "utley-marcos.db.gz",
+      "nome": "Comentário — Marcos (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "MRK"
+      ],
+      "secoes": 229,
+      "tamanho_bytes": 994671,
+      "tamanho_mb": 0.95,
+      "sha256": "8e9c504238d523b243e18b6e78e54689274460442216cf7c4caaa5bec10b13d4"
+    },
+    {
+      "id": "utley-pesquisa-at",
+      "arquivo": "utley-pesquisa-at.db.gz",
+      "nome": "Pesquisa do Antigo Testamento (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [],
+      "secoes": 243,
+      "tamanho_bytes": 579106,
+      "tamanho_mb": 0.55,
+      "sha256": "baf98196f289b01530a8d1594852e58835cf049786da748c1c1da798f2d5339e"
+    },
+    {
+      "id": "utley-pesquisa-nt",
+      "arquivo": "utley-pesquisa-nt.db.gz",
+      "nome": "Pesquisa do Novo Testamento (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [],
+      "secoes": 215,
+      "tamanho_bytes": 587353,
+      "tamanho_mb": 0.56,
+      "sha256": "59a29859607c5ef668bef83433b210b46c87230b2848d54fbc1bd32ee7c56c43"
+    },
+    {
+      "id": "utley-romanos",
+      "arquivo": "utley-romanos.db.gz",
+      "nome": "Comentário — Romanos (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "ROM"
+      ],
+      "secoes": 185,
+      "tamanho_bytes": 966338,
+      "tamanho_mb": 0.92,
+      "sha256": "ef9e337a31656af0510583393c29eb40932b254c5a0b0edc36b61a1d851ce0de"
+    },
+    {
+      "id": "utley-salmos-1",
+      "arquivo": "utley-salmos-1.db.gz",
+      "nome": "Comentário — Salmos 1–41 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "PSA"
+      ],
+      "secoes": 233,
+      "tamanho_bytes": 701621,
+      "tamanho_mb": 0.67,
+      "sha256": "695331427825af9174a8e94143992cc2ce2be6a55fafcece3bee115d2edcaf1e"
+    },
+    {
+      "id": "utley-salmos-2",
+      "arquivo": "utley-salmos-2.db.gz",
+      "nome": "Comentário — Salmos 42–72 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "PSA"
+      ],
+      "secoes": 150,
+      "tamanho_bytes": 370110,
+      "tamanho_mb": 0.35,
+      "sha256": "3cc3d7c8e0c47e1ccedd80ed6256115bf1b76125bcf7ecd0914bfd20a78013ec"
+    },
+    {
+      "id": "utley-salmos-3",
+      "arquivo": "utley-salmos-3.db.gz",
+      "nome": "Comentário — Salmos 73–89 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "PSA"
+      ],
+      "secoes": 86,
+      "tamanho_bytes": 254307,
+      "tamanho_mb": 0.24,
+      "sha256": "a8f2fa771b759b52a6f6680e88b09010919d0afa46936a3971e9a5d1268ee942"
+    },
+    {
+      "id": "utley-salmos-4",
+      "arquivo": "utley-salmos-4.db.gz",
+      "nome": "Comentário — Salmos 90–106 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "PSA"
+      ],
+      "secoes": 100,
+      "tamanho_bytes": 392406,
+      "tamanho_mb": 0.37,
+      "sha256": "72fbce70298d10a937c103cf96d7b68d001fc0d51c8a7014bd1aa708c09c9b53"
+    },
+    {
+      "id": "utley-salmos-5",
+      "arquivo": "utley-salmos-5.db.gz",
+      "nome": "Comentário — Salmos 107–150 (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [
+        "PSA"
+      ],
+      "secoes": 157,
+      "tamanho_bytes": 447100,
+      "tamanho_mb": 0.43,
+      "sha256": "3e688a06f9ef6d145cc33fd334b19388135f926be3b217645bd26029964b3c1b"
+    },
+    {
+      "id": "utley-seminario",
+      "arquivo": "utley-seminario.db.gz",
+      "nome": "Seminário de Interpretação Bíblica (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [],
+      "secoes": 222,
+      "tamanho_bytes": 713035,
+      "tamanho_mb": 0.68,
+      "sha256": "580715b052e0e2d98134eeca068a23db7d0862cf6d2839591b5f364e8b09ba47"
+    },
+    {
+      "id": "utley-topicos-nt",
+      "arquivo": "utley-topicos-nt.db.gz",
+      "nome": "Tópicos Especiais do NT (Bob Utley)",
+      "autor": "Dr. Bob Utley",
+      "licenca": "Distribuição gratuita permitida com crédito ao Dr. Bob Utley e referência a freebiblecommentary.org",
+      "creditos": "Comentário de estudo de Bob Utley, Bible Lessons International (freebiblecommentary.org), série \"Você Pode Entender a Bíblia\", tradução para o português da própria série. Uso gratuito com crédito ao autor, conforme a licença da série.",
+      "marcador": "Fonte humana — Bob Utley",
+      "livros": [],
+      "secoes": 243,
+      "tamanho_bytes": 784873,
+      "tamanho_mb": 0.75,
+      "sha256": "308d8901bc76dcbe27e718659aab30866e7f4fcd69337205efedae8bfa1cd087"
+    },
+    {
+      "id": "referencias-cruzadas",
+      "arquivo": "referencias-cruzadas.db.gz",
+      "nome": "Referências cruzadas (OpenBible.info)",
+      "autor": "OpenBible.info",
+      "licenca": "CC BY 4.0 (cabeçalho do arquivo: CC-BY; conferir href na página oficial antes de publicar)",
+      "creditos": "Referências cruzadas de OpenBible.info (openbible.info), dados principalmente do Treasury of Scripture Knowledge (domínio público), CC BY.",
+      "marcador": "Fonte humana — OpenBible.info",
+      "livros": [],
+      "registros": 344799,
+      "tamanho_bytes": 5299533,
+      "tamanho_mb": 5.3,
+      "sha256": "acadcd8a4f51ab4c92c87e0868515db9a577b7369f0bb46377d4b436cfb4cf95"
+    },
+    {
+      "id": "door43-gen",
+      "arquivo": "door43-gen.db.gz",
+      "nome": "Notas e perguntas — Gênesis (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "GEN"
+      ],
+      "registros": 673,
+      "tamanho_bytes": 44762,
+      "tamanho_mb": 0.04,
+      "sha256": "35b07ff73f92caecee60c3a191eefaff51f3cd28d9b8fea4d0956f7ad69456ec"
+    },
+    {
+      "id": "door43-exo",
+      "arquivo": "door43-exo.db.gz",
+      "nome": "Notas e perguntas — Êxodo (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "EXO"
+      ],
+      "registros": 417,
+      "tamanho_bytes": 31897,
+      "tamanho_mb": 0.03,
+      "sha256": "4e24d37a27431c39059ae1111ed903bcec78109271476515c4531a5987e8cec6"
+    },
+    {
+      "id": "door43-lev",
+      "arquivo": "door43-lev.db.gz",
+      "nome": "Notas e perguntas — Levítico (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "LEV"
+      ],
+      "registros": 233,
+      "tamanho_bytes": 18953,
+      "tamanho_mb": 0.02,
+      "sha256": "41a4fb13256786187abb88b5253b1faea86c1889e436b3270036a6700f08c9bb"
+    },
+    {
+      "id": "door43-num",
+      "arquivo": "door43-num.db.gz",
+      "nome": "Notas e perguntas — Números (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "NUM"
+      ],
+      "registros": 640,
+      "tamanho_bytes": 47540,
+      "tamanho_mb": 0.05,
+      "sha256": "c8e41dd755b0347900226031a794df5b8488fc9ec46acef4098b53f923b5e717"
+    },
+    {
+      "id": "door43-deu",
+      "arquivo": "door43-deu.db.gz",
+      "nome": "Notas e perguntas — Deuteronômio (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "DEU"
+      ],
+      "registros": 489,
+      "tamanho_bytes": 40015,
+      "tamanho_mb": 0.04,
+      "sha256": "a5edd1e9ed21bf84ed24306a02a3072bbf9be83d292e30a1a7ad4dbd64537337"
+    },
+    {
+      "id": "door43-jos",
+      "arquivo": "door43-jos.db.gz",
+      "nome": "Notas e perguntas — Josué (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JOS"
+      ],
+      "registros": 189,
+      "tamanho_bytes": 14724,
+      "tamanho_mb": 0.01,
+      "sha256": "bd0806825b2e71ab24941da8fe5c7e64a73cd50e4b4426ef189a463676875af6"
+    },
+    {
+      "id": "door43-jdg",
+      "arquivo": "door43-jdg.db.gz",
+      "nome": "Notas e perguntas — Juízes (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JDG"
+      ],
+      "registros": 229,
+      "tamanho_bytes": 17398,
+      "tamanho_mb": 0.02,
+      "sha256": "67d6aa28e8c2ec7f9b8860957568df7b0b1a034ff3b437d35cc153b067f30b13"
+    },
+    {
+      "id": "door43-rut",
+      "arquivo": "door43-rut.db.gz",
+      "nome": "Notas e perguntas — Rute (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "RUT"
+      ],
+      "registros": 53,
+      "tamanho_bytes": 4535,
+      "tamanho_mb": 0.0,
+      "sha256": "4827d2277be76ae96f4c7b2a0dac02d84b4812f668dafb5a8760c412929dd21c"
+    },
+    {
+      "id": "door43-1sa",
+      "arquivo": "door43-1sa.db.gz",
+      "nome": "Notas e perguntas — 1 Samuel (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1SA"
+      ],
+      "registros": 407,
+      "tamanho_bytes": 29828,
+      "tamanho_mb": 0.03,
+      "sha256": "724b1f64bb8ca298830a4e8eb48ee679aeccc6a2299580789ced28209932943d"
+    },
+    {
+      "id": "door43-2sa",
+      "arquivo": "door43-2sa.db.gz",
+      "nome": "Notas e perguntas — 2 Samuel (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2SA"
+      ],
+      "registros": 358,
+      "tamanho_bytes": 28830,
+      "tamanho_mb": 0.03,
+      "sha256": "e696d5f6bb80859029857a5020d7a623eba8f34f89221dc4e729276e30b21292"
+    },
+    {
+      "id": "door43-1ki",
+      "arquivo": "door43-1ki.db.gz",
+      "nome": "Notas e perguntas — 1 Reis (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1KI"
+      ],
+      "registros": 448,
+      "tamanho_bytes": 29668,
+      "tamanho_mb": 0.03,
+      "sha256": "d33e78183098c589e7fd07058e17cee8606ab1a3227d96e776e4d48af7fbb4bb"
+    },
+    {
+      "id": "door43-2ki",
+      "arquivo": "door43-2ki.db.gz",
+      "nome": "Notas e perguntas — 2 Reis (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2KI"
+      ],
+      "registros": 254,
+      "tamanho_bytes": 19107,
+      "tamanho_mb": 0.02,
+      "sha256": "59ce647a4a521c64ba16c7510dc83ebdef3dcc55c8c493e96016c93ff9841064"
+    },
+    {
+      "id": "door43-1ch",
+      "arquivo": "door43-1ch.db.gz",
+      "nome": "Notas e perguntas — 1 Crônicas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1CH"
+      ],
+      "registros": 237,
+      "tamanho_bytes": 18571,
+      "tamanho_mb": 0.02,
+      "sha256": "8ea2001936aed40e5a01f45e7f83d3502da435bc98601cca121bfc9912367323"
+    },
+    {
+      "id": "door43-2ch",
+      "arquivo": "door43-2ch.db.gz",
+      "nome": "Notas e perguntas — 2 Crônicas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2CH"
+      ],
+      "registros": 428,
+      "tamanho_bytes": 34624,
+      "tamanho_mb": 0.03,
+      "sha256": "396c9f51195008f411035f1c4b28cb31296feefb72934d2d8451387ccde63aa8"
+    },
+    {
+      "id": "door43-ezr",
+      "arquivo": "door43-ezr.db.gz",
+      "nome": "Notas e perguntas — Esdras (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "EZR"
+      ],
+      "registros": 64,
+      "tamanho_bytes": 6647,
+      "tamanho_mb": 0.01,
+      "sha256": "8e23f2e471f02e4d3957ea7dbeb5314736c277757f5502cecb584d6a21c1bc70"
+    },
+    {
+      "id": "door43-neh",
+      "arquivo": "door43-neh.db.gz",
+      "nome": "Notas e perguntas — Neemias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "NEH"
+      ],
+      "registros": 122,
+      "tamanho_bytes": 11495,
+      "tamanho_mb": 0.01,
+      "sha256": "d64673d0ff21db6c2b7122a5c030c9d7281e3b9e8d9ac48b21801c9052203e6b"
+    },
+    {
+      "id": "door43-est",
+      "arquivo": "door43-est.db.gz",
+      "nome": "Notas e perguntas — Ester (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "EST"
+      ],
+      "registros": 80,
+      "tamanho_bytes": 7124,
+      "tamanho_mb": 0.01,
+      "sha256": "919d3c3623e355eef194bdf886c574a78458d56ce2cac1e3569293dbed82bb4b"
+    },
+    {
+      "id": "door43-job",
+      "arquivo": "door43-job.db.gz",
+      "nome": "Notas e perguntas — Jó (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JOB"
+      ],
+      "registros": 483,
+      "tamanho_bytes": 32491,
+      "tamanho_mb": 0.03,
+      "sha256": "c670f08e5a337d596e09cab2f6f571ca34cd72b67d0169c55dee6fe03ec30fb4"
+    },
+    {
+      "id": "door43-psa",
+      "arquivo": "door43-psa.db.gz",
+      "nome": "Notas e perguntas — Salmos (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "PSA"
+      ],
+      "registros": 1600,
+      "tamanho_bytes": 97251,
+      "tamanho_mb": 0.1,
+      "sha256": "d384fa3d660dfcf67532bbed734861be516d33e9a1132e96912a9d0d7171e17f"
+    },
+    {
+      "id": "door43-pro",
+      "arquivo": "door43-pro.db.gz",
+      "nome": "Notas e perguntas — Provérbios (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "PRO"
+      ],
+      "registros": 424,
+      "tamanho_bytes": 24308,
+      "tamanho_mb": 0.02,
+      "sha256": "7686dee10d2d4dd6972a5fd07b0f945988ca67abf5110cd2c5f118adae4d0c90"
+    },
+    {
+      "id": "door43-ecc",
+      "arquivo": "door43-ecc.db.gz",
+      "nome": "Notas e perguntas — Eclesiastes (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ECC"
+      ],
+      "registros": 99,
+      "tamanho_bytes": 7426,
+      "tamanho_mb": 0.01,
+      "sha256": "a73b3f917b979bda50a483fc83c4cbd17635b7a717dc92e2819ae0410d9be4d5"
+    },
+    {
+      "id": "door43-sng",
+      "arquivo": "door43-sng.db.gz",
+      "nome": "Notas e perguntas — Cantares (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "SNG"
+      ],
+      "registros": 146,
+      "tamanho_bytes": 9795,
+      "tamanho_mb": 0.01,
+      "sha256": "0ce86ebbcf65374c5e32b892ec4af8bff83d20bd4409953f985997b3c314198a"
+    },
+    {
+      "id": "door43-isa",
+      "arquivo": "door43-isa.db.gz",
+      "nome": "Notas e perguntas — Isaías (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ISA"
+      ],
+      "registros": 736,
+      "tamanho_bytes": 54330,
+      "tamanho_mb": 0.05,
+      "sha256": "74f5ec3078671cd09b37369f67d4c630a0c21c9c31ca58638a6be8e61d40462b"
+    },
+    {
+      "id": "door43-jer",
+      "arquivo": "door43-jer.db.gz",
+      "nome": "Notas e perguntas — Jeremias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JER"
+      ],
+      "registros": 706,
+      "tamanho_bytes": 44356,
+      "tamanho_mb": 0.04,
+      "sha256": "d0725b64955a470a2d0e46e46be1c75dc78b527266a20dd09fc318f099b6f2e1"
+    },
+    {
+      "id": "door43-lam",
+      "arquivo": "door43-lam.db.gz",
+      "nome": "Notas e perguntas — Lamentações (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "LAM"
+      ],
+      "registros": 88,
+      "tamanho_bytes": 7194,
+      "tamanho_mb": 0.01,
+      "sha256": "4c76666877d979c82f2e3867b5b1951bf1acc4222329da545e82dedd69969a30"
+    },
+    {
+      "id": "door43-ezk",
+      "arquivo": "door43-ezk.db.gz",
+      "nome": "Notas e perguntas — Ezequiel (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "EZK"
+      ],
+      "registros": 439,
+      "tamanho_bytes": 28927,
+      "tamanho_mb": 0.03,
+      "sha256": "f48d621af076bbca72ff1fabaf180e5c659e8804dca2c7cb819ed14119643bc3"
+    },
+    {
+      "id": "door43-dan",
+      "arquivo": "door43-dan.db.gz",
+      "nome": "Notas e perguntas — Daniel (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "DAN"
+      ],
+      "registros": 214,
+      "tamanho_bytes": 18665,
+      "tamanho_mb": 0.02,
+      "sha256": "a4aa5f6b8b39d9853a1490ca23c010381a0fbb52f246105dd857a0b05d064840"
+    },
+    {
+      "id": "door43-hos",
+      "arquivo": "door43-hos.db.gz",
+      "nome": "Notas e perguntas — Oseias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "HOS"
+      ],
+      "registros": 100,
+      "tamanho_bytes": 7298,
+      "tamanho_mb": 0.01,
+      "sha256": "8eea26f56efb9b3ebb8eaacc5d02fdc231da6daadfc1898eeaa96bcabf5e19e4"
+    },
+    {
+      "id": "door43-jol",
+      "arquivo": "door43-jol.db.gz",
+      "nome": "Notas e perguntas — Joel (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JOL"
+      ],
+      "registros": 43,
+      "tamanho_bytes": 3539,
+      "tamanho_mb": 0.0,
+      "sha256": "3f6f0ebec68b2a48fdd23a1b8fe01b99a57b8df4c3eef9bb732a33319816004c"
+    },
+    {
+      "id": "door43-amo",
+      "arquivo": "door43-amo.db.gz",
+      "nome": "Notas e perguntas — Amós (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "AMO"
+      ],
+      "registros": 97,
+      "tamanho_bytes": 6937,
+      "tamanho_mb": 0.01,
+      "sha256": "393decb0121bbed223ae827194a218be7528f87fb0e4b0e3128ed17395b91df1"
+    },
+    {
+      "id": "door43-oba",
+      "arquivo": "door43-oba.db.gz",
+      "nome": "Notas e perguntas — Obadias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "OBA"
+      ],
+      "registros": 11,
+      "tamanho_bytes": 1732,
+      "tamanho_mb": 0.0,
+      "sha256": "36a7d0ae59178fc71af682e04e47078c51c22b820ea73bc96e51b75e7031ef35"
+    },
+    {
+      "id": "door43-jon",
+      "arquivo": "door43-jon.db.gz",
+      "nome": "Notas e perguntas — Jonas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JON"
+      ],
+      "registros": 32,
+      "tamanho_bytes": 3173,
+      "tamanho_mb": 0.0,
+      "sha256": "05586306b6607812c28952539561274d466965a7439c6d8473a20eefc67c17ed"
+    },
+    {
+      "id": "door43-mic",
+      "arquivo": "door43-mic.db.gz",
+      "nome": "Notas e perguntas — Miqueias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "MIC"
+      ],
+      "registros": 49,
+      "tamanho_bytes": 4082,
+      "tamanho_mb": 0.0,
+      "sha256": "e06d92b06e5c6ad2d094095b7fa251945c0b3e52a568d8f7a4536a3f9f18f246"
+    },
+    {
+      "id": "door43-nam",
+      "arquivo": "door43-nam.db.gz",
+      "nome": "Notas e perguntas — Naum (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "NAM"
+      ],
+      "registros": 28,
+      "tamanho_bytes": 2762,
+      "tamanho_mb": 0.0,
+      "sha256": "d536ff9d4c8e5d7d1f666db2afbabb8beb142259d6e8d9c1b9ff831fd0fe05db"
+    },
+    {
+      "id": "door43-hab",
+      "arquivo": "door43-hab.db.gz",
+      "nome": "Notas e perguntas — Habacuque (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "HAB"
+      ],
+      "registros": 38,
+      "tamanho_bytes": 3493,
+      "tamanho_mb": 0.0,
+      "sha256": "32b8498d947c80b9dc617420264c8f9d3b7aa8e6be0a4c2458f3fb2b67d16943"
+    },
+    {
+      "id": "door43-zep",
+      "arquivo": "door43-zep.db.gz",
+      "nome": "Notas e perguntas — Sofonias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ZEP"
+      ],
+      "registros": 30,
+      "tamanho_bytes": 2839,
+      "tamanho_mb": 0.0,
+      "sha256": "1a34b6aefa2ee62b4454524e8f20a500f969994bdf7a7508f04ee342d2df7509"
+    },
+    {
+      "id": "door43-hag",
+      "arquivo": "door43-hag.db.gz",
+      "nome": "Notas e perguntas — Ageu (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "HAG"
+      ],
+      "registros": 27,
+      "tamanho_bytes": 3055,
+      "tamanho_mb": 0.0,
+      "sha256": "ef93f26f0c71603c6b6324302841a05286942c8ec8a0a6a4ecebd2415450c5a1"
+    },
+    {
+      "id": "door43-zec",
+      "arquivo": "door43-zec.db.gz",
+      "nome": "Notas e perguntas — Zacarias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ZEC"
+      ],
+      "registros": 132,
+      "tamanho_bytes": 11961,
+      "tamanho_mb": 0.01,
+      "sha256": "9f6851b6dc00ec8960741f99f445f3cc8e5ac280b4e020dec164fe933f61982d"
+    },
+    {
+      "id": "door43-mal",
+      "arquivo": "door43-mal.db.gz",
+      "nome": "Notas e perguntas — Malaquias (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "MAL"
+      ],
+      "registros": 30,
+      "tamanho_bytes": 3735,
+      "tamanho_mb": 0.0,
+      "sha256": "91268403ff7dfa51140fbeb944e55682e142497658e33b1d75c2baa1e04c5db3"
+    },
+    {
+      "id": "door43-mat",
+      "arquivo": "door43-mat.db.gz",
+      "nome": "Notas e perguntas — Mateus (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "MAT"
+      ],
+      "registros": 3270,
+      "tamanho_bytes": 215105,
+      "tamanho_mb": 0.22,
+      "sha256": "8f12d52f5b248cba9a889b4a2d13a0380b8039e4ecbce96285fe5a496bc25f58"
+    },
+    {
+      "id": "door43-mrk",
+      "arquivo": "door43-mrk.db.gz",
+      "nome": "Notas e perguntas — Marcos (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "MRK"
+      ],
+      "registros": 1785,
+      "tamanho_bytes": 120839,
+      "tamanho_mb": 0.12,
+      "sha256": "08675ba0d961150f2db0bedd3e3076c90b2b99bfb1c72ffa709afa0108fd0fc9"
+    },
+    {
+      "id": "door43-luk",
+      "arquivo": "door43-luk.db.gz",
+      "nome": "Notas e perguntas — Lucas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "LUK"
+      ],
+      "registros": 3520,
+      "tamanho_bytes": 241392,
+      "tamanho_mb": 0.24,
+      "sha256": "fc341776363542a983ec85500f8a5d19d9ce0ddf52d38d808c166dc342ff621a"
+    },
+    {
+      "id": "door43-jhn",
+      "arquivo": "door43-jhn.db.gz",
+      "nome": "Notas e perguntas — João (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JHN"
+      ],
+      "registros": 1950,
+      "tamanho_bytes": 133089,
+      "tamanho_mb": 0.13,
+      "sha256": "107807cf45839cb2fb04aa63512da45cf772fd8c069672124cc8bbad6df38589"
+    },
+    {
+      "id": "door43-act",
+      "arquivo": "door43-act.db.gz",
+      "nome": "Notas e perguntas — Atos (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ACT"
+      ],
+      "registros": 3304,
+      "tamanho_bytes": 215312,
+      "tamanho_mb": 0.22,
+      "sha256": "29eccb9def09125414e47e83931fe61cee174666cf52e019c2a38d692f91aa88"
+    },
+    {
+      "id": "door43-rom",
+      "arquivo": "door43-rom.db.gz",
+      "nome": "Notas e perguntas — Romanos (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "ROM"
+      ],
+      "registros": 1332,
+      "tamanho_bytes": 95066,
+      "tamanho_mb": 0.1,
+      "sha256": "eacf3dc723a2b01b803bb29b24b8eac65c7b54ae53397e7c824fc6b6cdab576b"
+    },
+    {
+      "id": "door43-1co",
+      "arquivo": "door43-1co.db.gz",
+      "nome": "Notas e perguntas — 1 Coríntios (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1CO"
+      ],
+      "registros": 1068,
+      "tamanho_bytes": 76659,
+      "tamanho_mb": 0.08,
+      "sha256": "449d6cc61b25f65b6b35388ce72eb4506b99af209d5933d12d66d8f48fb28bee"
+    },
+    {
+      "id": "door43-2co",
+      "arquivo": "door43-2co.db.gz",
+      "nome": "Notas e perguntas — 2 Coríntios (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2CO"
+      ],
+      "registros": 777,
+      "tamanho_bytes": 59531,
+      "tamanho_mb": 0.06,
+      "sha256": "c6b84c94b6c9d81a8f064d68aa830e629fcab1bfe04eaec47becdacd49e429e9"
+    },
+    {
+      "id": "door43-gal",
+      "arquivo": "door43-gal.db.gz",
+      "nome": "Notas e perguntas — Gálatas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "GAL"
+      ],
+      "registros": 392,
+      "tamanho_bytes": 29644,
+      "tamanho_mb": 0.03,
+      "sha256": "3f19132d52c3090d9d7282ad8c4dd8047c14fd56e6aad7028fb63d93b09dccf3"
+    },
+    {
+      "id": "door43-eph",
+      "arquivo": "door43-eph.db.gz",
+      "nome": "Notas e perguntas — Efésios (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "EPH"
+      ],
+      "registros": 411,
+      "tamanho_bytes": 29850,
+      "tamanho_mb": 0.03,
+      "sha256": "782969bad4110d388201c90c001a65c9be640a57895bee5e436763cddd47ec7c"
+    },
+    {
+      "id": "door43-php",
+      "arquivo": "door43-php.db.gz",
+      "nome": "Notas e perguntas — Filipenses (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "PHP"
+      ],
+      "registros": 299,
+      "tamanho_bytes": 24115,
+      "tamanho_mb": 0.02,
+      "sha256": "82652eb45eb28b4bc8e869bb16d78ecb5a37ff8aade30e3153bfa87f24d207a2"
+    },
+    {
+      "id": "door43-col",
+      "arquivo": "door43-col.db.gz",
+      "nome": "Notas e perguntas — Colossenses (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "COL"
+      ],
+      "registros": 305,
+      "tamanho_bytes": 22666,
+      "tamanho_mb": 0.02,
+      "sha256": "bf895ba6b6bf6a1f3c66197d8d76257a12e9c8397bc9b0ebc123cf8e87124ea5"
+    },
+    {
+      "id": "door43-1th",
+      "arquivo": "door43-1th.db.gz",
+      "nome": "Notas e perguntas — 1 Tessalonicenses (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1TH"
+      ],
+      "registros": 261,
+      "tamanho_bytes": 17494,
+      "tamanho_mb": 0.02,
+      "sha256": "c0775fc84d77aeef8fddf77772033de6beab96f8f2f6a80164475c0bb6adfede"
+    },
+    {
+      "id": "door43-2th",
+      "arquivo": "door43-2th.db.gz",
+      "nome": "Notas e perguntas — 2 Tessalonicenses (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2TH"
+      ],
+      "registros": 144,
+      "tamanho_bytes": 10427,
+      "tamanho_mb": 0.01,
+      "sha256": "8702d53dbc03fa43d670f78d90ae09096d46a0ea40d90137d1bef317d84b4e38"
+    },
+    {
+      "id": "door43-1ti",
+      "arquivo": "door43-1ti.db.gz",
+      "nome": "Notas e perguntas — 1 Timóteo (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1TI"
+      ],
+      "registros": 419,
+      "tamanho_bytes": 30914,
+      "tamanho_mb": 0.03,
+      "sha256": "128abd5486b66a001511e0b8eeeb07e6ad69a444e19171de5171f9e728264571"
+    },
+    {
+      "id": "door43-2ti",
+      "arquivo": "door43-2ti.db.gz",
+      "nome": "Notas e perguntas — 2 Timóteo (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2TI"
+      ],
+      "registros": 298,
+      "tamanho_bytes": 22833,
+      "tamanho_mb": 0.02,
+      "sha256": "c073b9955b988a75a6efb2b17eb0769d3f7664d16191550e046bf8dac317ea7b"
+    },
+    {
+      "id": "door43-tit",
+      "arquivo": "door43-tit.db.gz",
+      "nome": "Notas e perguntas — Tito (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "TIT"
+      ],
+      "registros": 183,
+      "tamanho_bytes": 12387,
+      "tamanho_mb": 0.01,
+      "sha256": "e491897f9c32b5f5dcdfd6ba722628c488f2dd771f25d3d796a13364f8dfa20d"
+    },
+    {
+      "id": "door43-phm",
+      "arquivo": "door43-phm.db.gz",
+      "nome": "Notas e perguntas — Filemom (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "PHM"
+      ],
+      "registros": 75,
+      "tamanho_bytes": 6270,
+      "tamanho_mb": 0.01,
+      "sha256": "9bc18e879a985974516aaf63fa98be235b02417c27a0948b60fcc2a325c67fab"
+    },
+    {
+      "id": "door43-heb",
+      "arquivo": "door43-heb.db.gz",
+      "nome": "Notas e perguntas — Hebreus (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "HEB"
+      ],
+      "registros": 1026,
+      "tamanho_bytes": 74061,
+      "tamanho_mb": 0.07,
+      "sha256": "8f36d9d344f5b53edacccaf24e6e8316ce28f2a31f46d4e0a528f3c6f7a6db0b"
+    },
+    {
+      "id": "door43-jas",
+      "arquivo": "door43-jas.db.gz",
+      "nome": "Notas e perguntas — Tiago (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JAS"
+      ],
+      "registros": 392,
+      "tamanho_bytes": 29792,
+      "tamanho_mb": 0.03,
+      "sha256": "f36f5bd391c5adb59d11b74174427a1d5d905f0be91cbbd4f31445d1ba06be3b"
+    },
+    {
+      "id": "door43-1pe",
+      "arquivo": "door43-1pe.db.gz",
+      "nome": "Notas e perguntas — 1 Pedro (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1PE"
+      ],
+      "registros": 348,
+      "tamanho_bytes": 26524,
+      "tamanho_mb": 0.03,
+      "sha256": "fa6d111072a484856928915327dba657ab9a8952eb0d3b76833c83f0e7f0f55f"
+    },
+    {
+      "id": "door43-2pe",
+      "arquivo": "door43-2pe.db.gz",
+      "nome": "Notas e perguntas — 2 Pedro (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2PE"
+      ],
+      "registros": 207,
+      "tamanho_bytes": 16760,
+      "tamanho_mb": 0.02,
+      "sha256": "5a89d5d4f09669d8ee07ade4b8fcc5bf18b9de982ea2da8575aace55dc830fa5"
+    },
+    {
+      "id": "door43-1jn",
+      "arquivo": "door43-1jn.db.gz",
+      "nome": "Notas e perguntas — 1 João (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "1JN"
+      ],
+      "registros": 358,
+      "tamanho_bytes": 24386,
+      "tamanho_mb": 0.02,
+      "sha256": "d3427dbf851385450135ea4c156787e72fd8d725e50fc7d4cc3623c3faba43d7"
+    },
+    {
+      "id": "door43-2jn",
+      "arquivo": "door43-2jn.db.gz",
+      "nome": "Notas e perguntas — 2 João (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "2JN"
+      ],
+      "registros": 48,
+      "tamanho_bytes": 4472,
+      "tamanho_mb": 0.0,
+      "sha256": "edbd022f5fca07b6d7d37a66146c42987e0a404dcfce3c0fa532edfbdb035db2"
+    },
+    {
+      "id": "door43-3jn",
+      "arquivo": "door43-3jn.db.gz",
+      "nome": "Notas e perguntas — 3 João (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "3JN"
+      ],
+      "registros": 60,
+      "tamanho_bytes": 4876,
+      "tamanho_mb": 0.0,
+      "sha256": "e80d44ad1df77912a17ca57ec41a88e853f630e180dc063caaaf066264f2b8f6"
+    },
+    {
+      "id": "door43-jud",
+      "arquivo": "door43-jud.db.gz",
+      "nome": "Notas e perguntas — Judas (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "JUD"
+      ],
+      "registros": 102,
+      "tamanho_bytes": 8662,
+      "tamanho_mb": 0.01,
+      "sha256": "caf07c6373ff1688fe2685da4f67b67ac3f71f6b0b5b4fbe0b5a5c1172f399ce"
+    },
+    {
+      "id": "door43-rev",
+      "arquivo": "door43-rev.db.gz",
+      "nome": "Notas e perguntas — Apocalipse (Door43)",
+      "autor": "Door43 World Missions Community e contribuidores nomeados",
+      "licenca": "CC BY-SA 4.0",
+      "creditos": "Door43 pt-br_tn/pt-br_tq. Original work available at https://door43.org/.",
+      "marcador": "Fonte humana — Door43",
+      "livros": [
+        "REV"
+      ],
+      "registros": 1293,
+      "tamanho_bytes": 85595,
+      "tamanho_mb": 0.09,
+      "sha256": "d666b49e4b2c6d2e080c52661b1a02379f5bce212193b18c088d69f8ebb7eabd"
+    },
+    {
+      "id": "historias-biblicas-livres",
+      "arquivo": "historias-biblicas-livres.db.gz",
+      "nome": "Histórias Bíblicas Livres (texto)",
+      "autor": "Door43 World Missions Community / unfoldingWord",
+      "licenca": "Texto CC BY-SA 4.0; ilustrações © Sweet Publishing CC BY-SA 3.0",
+      "creditos": "Histórias Bíblicas Livres (Open Bible Stories) — Door43 World Missions Community / unfoldingWord, CC BY-SA 4.0. Ilustrações © Sweet Publishing (www.sweetpublishing.com), CC BY-SA 3.0.",
+      "marcador": "Fonte humana — Histórias Bíblicas Livres",
+      "livros": [],
+      "registros": 648,
+      "tamanho_bytes": 67162,
+      "tamanho_mb": 0.07,
+      "sha256": "941ae5875dd37d92ca4842112dc673cab6de467d4ae333d9f0240382671b80e8"
+    },
+    {
+      "id": "historias-imagens",
+      "arquivo": "historias-imagens.zip",
+      "nome": "Histórias Bíblicas Livres (ilustrações)",
+      "autor": "Sweet Publishing",
+      "licenca": "CC BY-SA 3.0",
+      "creditos": "Ilustrações © Sweet Publishing, CC BY-SA 3.0.",
+      "marcador": "Fonte humana — Histórias Bíblicas Livres",
+      "livros": [],
+      "registros": 598,
+      "tamanho_bytes": 49177571,
+      "tamanho_mb": 49.18,
+      "sha256": "16e6a472d46e65d6415b73b4aa2e5c46c29dbfeaeb38d10163ed5110a8fd4845"
+    },
+    {
+      "id": "deus-e-familia",
+      "arquivo": "deus-e-familia.db.gz",
+      "nome": "Deus e a Família (Martin Weingaertner)",
+      "autor": "Martin Weingaertner",
+      "fonte": "Aliança Cristã Evangélica Brasileira",
+      "licenca": "Livre distribuição pela internet; reprodução parcial ou total permitida, preservado o conteúdo e citada a fonte (© Aliança Cristã Evangélica Brasileira, 2016)",
+      "creditos": "Deus e a Família — Roteiro de Estudos Bíblicos Sobre Família, de Martin Weingaertner, subsídios elaborados para a Aliança Cristã Evangélica Brasileira (aliancaevangelica.org.br), 2016. Livre distribuição com citação da fonte. As passagens bíblicas citadas no roteiro (NVI) não são republicadas aqui: leia-as nas traduções livres do app.",
+      "marcador": "Fonte humana — Martin Weingaertner / Aliança Cristã Evangélica Brasileira",
+      "livros": [],
+      "registros": 16,
+      "tamanho_bytes": 44463,
+      "tamanho_mb": 0.04,
+      "sha256": "458b2825c311af019dec677cf599c0213f671973750a910b975693ee597efb3a"
+    }
+  ],
+  "lote1": {
+    "aprovado": "2026-12-28",
+    "pendente": null,
+    "modulos": [
+      "referencias-cruzadas",
+      "door43-gen",
+      "door43-exo",
+      "door43-lev",
+      "door43-num",
+      "door43-deu",
+      "door43-jos",
+      "door43-jdg",
+      "door43-rut",
+      "door43-1sa",
+      "door43-2sa",
+      "door43-1ki",
+      "door43-2ki",
+      "door43-1ch",
+      "door43-2ch",
+      "door43-ezr",
+      "door43-neh",
+      "door43-est",
+      "door43-job",
+      "door43-psa",
+      "door43-pro",
+      "door43-ecc",
+      "door43-sng",
+      "door43-isa",
+      "door43-jer",
+      "door43-lam",
+      "door43-ezk",
+      "door43-dan",
+      "door43-hos",
+      "door43-jol",
+      "door43-amo",
+      "door43-oba",
+      "door43-jon",
+      "door43-mic",
+      "door43-nam",
+      "door43-hab",
+      "door43-zep",
+      "door43-hag",
+      "door43-zec",
+      "door43-mal",
+      "door43-mat",
+      "door43-mrk",
+      "door43-luk",
+      "door43-jhn",
+      "door43-act",
+      "door43-rom",
+      "door43-1co",
+      "door43-2co",
+      "door43-gal",
+      "door43-eph",
+      "door43-php",
+      "door43-col",
+      "door43-1th",
+      "door43-2th",
+      "door43-1ti",
+      "door43-2ti",
+      "door43-tit",
+      "door43-phm",
+      "door43-heb",
+      "door43-jas",
+      "door43-1pe",
+      "door43-2pe",
+      "door43-1jn",
+      "door43-2jn",
+      "door43-3jn",
+      "door43-jud",
+      "door43-rev",
+      "historias-biblicas-livres",
+      "historias-imagens",
+      "deus-e-familia"
+    ]
+  },
+  "mapas": [
+    {
+      "id": "mapas-lugares",
+      "arquivo": "mapas-lugares.db.gz",
+      "nome": "Mapas e lugares bíblicos (rotas e linha do tempo)",
+      "autor": "OpenBible.info; STEPBible; Theographic; Wikidata",
+      "licenca": "CC BY 4.0 / CC BY-SA 4.0 / CC0 conforme a fonte de cada registro",
+      "creditos": "OpenBible.info (CC BY 4.0); © OpenStreetMap contributors (ODbL); STEP Bible, www.STEPBible.org (CC BY 4.0); Theographic Bible Metadata (CC BY-SA 4.0); Wikidata (CC0).",
+      "marcador": "Fonte humana — OpenBible.info / STEPBible / Theographic; identificação incerta marcada; datas da linha do tempo são cronologia tradicional debatida; títulos dos eventos em português: Tradução por IA — sem revisão humana.",
+      "contagens": {
+        "lugares": 1342,
+        "lugar_identificacoes": 4314,
+        "lugar_versiculos": 8742,
+        "lugar_nomes": 1508,
+        "rotas": 11,
+        "rota_paradas": 123,
+        "rota_segmentos": 67,
+        "eventos_linha_tempo": 501
+      },
+      "tamanho_bytes": 509322,
+      "tamanho_mb": 0.51,
+      "sha256": "d08b1ef6dfb1be0e25fcacab30886b52f058c09480074dc4e191be3eeaf86bfb"
+    }
+  ],
+  "estudos_ilustrados": [
+    {
+      "id": "ilustrado-armadura-efesios",
+      "nome": "Estudo ilustrado — A Armadura de Deus — Efésios 6:10-18",
+      "autor": "BLIVRE; Door43/unfoldingWord; OpenBible.info; autores das imagens (crédito por imagem)",
+      "licenca": "BLIVRE CC BY 3.0 BR; Door43 CC BY-SA 4.0; OpenBible.info CC BY; imagens conforme licença de cada uma",
+      "creditos": "Texto BLIVRE © Diego Santos, Mario Sérgio e Marco Teles (CC BY 3.0 BR); notas e verbetes Door43 pt-br (CC BY-SA 4.0, tradutores humanos nomeados); referências cruzadas OpenBible.info (CC BY); imagens com autor e licença registrados por arquivo.",
+      "marcador": "Fonte humana — BLIVRE / Door43 / OpenBible.info / imagens livres com crédito por imagem",
+      "arquivo": "ilustrado-armadura-efesios.db.gz",
+      "partes": 8,
+      "imagens": 7,
+      "tamanho_bytes": 1631979,
+      "tamanho_mb": 1.63,
+      "sha256": "a97237c3e9a772302f6fafd13296ba67b1a93ec14895f713c27456a69d8f32ad"
+    },
+    {
+      "id": "ilustrado-tabernaculo",
+      "nome": "Estudo ilustrado — O Tabernáculo e seus móveis",
+      "autor": "BLIVRE; Door43/unfoldingWord; OpenBible.info; autores das imagens (crédito por imagem)",
+      "licenca": "BLIVRE CC BY 3.0 BR; Door43 CC BY-SA 4.0; OpenBible.info CC BY; imagens conforme licença de cada uma",
+      "creditos": "Texto BLIVRE © Diego Santos, Mario Sérgio e Marco Teles (CC BY 3.0 BR); notas e verbetes Door43 pt-br (CC BY-SA 4.0, tradutores humanos nomeados); referências cruzadas OpenBible.info (CC BY); imagens com autor e licença registrados por arquivo.",
+      "marcador": "Fonte humana — BLIVRE / Door43 / OpenBible.info / imagens livres com crédito por imagem",
+      "arquivo": "ilustrado-tabernaculo.db.gz",
+      "partes": 11,
+      "imagens": 12,
+      "tamanho_bytes": 2395184,
+      "tamanho_mb": 2.4,
+      "sha256": "b12ab88b389ea67be48840c9f6bed12369f8ca583e10fbb026c3db02b7d4010e"
+    },
+    {
+      "id": "ilustrado-vestes-sumo-sacerdote",
+      "nome": "Estudo ilustrado — As vestes do sumo sacerdote",
+      "autor": "BLIVRE; Door43/unfoldingWord; OpenBible.info; autores das imagens (crédito por imagem)",
+      "licenca": "BLIVRE CC BY 3.0 BR; Door43 CC BY-SA 4.0; OpenBible.info CC BY; imagens conforme licença de cada uma",
+      "creditos": "Texto BLIVRE © Diego Santos, Mario Sérgio e Marco Teles (CC BY 3.0 BR); notas e verbetes Door43 pt-br (CC BY-SA 4.0, tradutores humanos nomeados); referências cruzadas OpenBible.info (CC BY); imagens com autor e licença registrados por arquivo.",
+      "marcador": "Fonte humana — BLIVRE / Door43 / OpenBible.info / imagens livres com crédito por imagem",
+      "arquivo": "ilustrado-vestes-sumo-sacerdote.db.gz",
+      "partes": 10,
+      "imagens": 12,
+      "tamanho_bytes": 2134722,
+      "tamanho_mb": 2.13,
+      "sha256": "7d153eefeccbc4b51e1d4b1fe6c62528178a8ba0b754dfde8661e355959d04d0"
+    },
+    {
+      "id": "ilustrado-parabolas",
+      "nome": "Estudo ilustrado — As parábolas de Jesus",
+      "autor": "BLIVRE; Door43/unfoldingWord; OpenBible.info; autores das imagens (crédito por imagem)",
+      "licenca": "BLIVRE CC BY 3.0 BR; Door43 CC BY-SA 4.0; OpenBible.info CC BY; imagens conforme licença de cada uma",
+      "creditos": "Texto BLIVRE © Diego Santos, Mario Sérgio e Marco Teles (CC BY 3.0 BR); notas e verbetes Door43 pt-br (CC BY-SA 4.0, tradutores humanos nomeados); referências cruzadas OpenBible.info (CC BY); imagens com autor e licença registrados por arquivo.",
+      "marcador": "Fonte humana — BLIVRE / Door43 / OpenBible.info / imagens livres com crédito por imagem",
+      "arquivo": "ilustrado-parabolas.db.gz",
+      "partes": 20,
+      "imagens": 17,
+      "tamanho_bytes": 2672831,
+      "tamanho_mb": 2.67,
+      "sha256": "e2f315d59b855eb0ee0c2f9e758247ea7c8cf6d876cc5170b27d81daf1faee16"
+    },
+    {
+      "id": "ilustrado-milagres",
+      "nome": "Estudo ilustrado — Os milagres de Jesus",
+      "autor": "BLIVRE; Door43/unfoldingWord; OpenBible.info; autores das imagens (crédito por imagem)",
+      "licenca": "BLIVRE CC BY 3.0 BR; Door43 CC BY-SA 4.0; OpenBible.info CC BY; imagens conforme licença de cada uma",
+      "creditos": "Texto BLIVRE © Diego Santos, Mario Sérgio e Marco Teles (CC BY 3.0 BR); notas e verbetes Door43 pt-br (CC BY-SA 4.0, tradutores humanos nomeados); referências cruzadas OpenBible.info (CC BY); imagens com autor e licença registrados por arquivo.",
+      "marcador": "Fonte humana — BLIVRE / Door43 / OpenBible.info / imagens livres com crédito por imagem",
+      "arquivo": "ilustrado-milagres.db.gz",
+      "partes": 20,
+      "imagens": 20,
+      "tamanho_bytes": 2901781,
+      "tamanho_mb": 2.9,
+      "sha256": "d39ac90e3936fe96313f1bd26db0484ea49e3744fd3bf183e392a8c9bf689d20"
+    }
+  ],
+  "devocionais": [
+    {
+      "id": "devocionais",
+      "arquivo": "devocionais.db.gz",
+      "nome": "Devocionais — Spurgeon (Manhã e Noite) e Daily Light",
+      "autor": "Charles Haddon Spurgeon; família Bagster (compilação)",
+      "licenca": "Domínio público (CCEL: Public Domain)",
+      "creditos": "Charles Haddon Spurgeon, Morning and Evening: Daily Readings, e Daily Light on the Daily Path (família Bagster), textos originais em domínio público via Christian Classics Ethereal Library (CCEL). Tradução para português por IA, marcada, sem revisão humana.",
+      "marcador": "Fonte humana — Spurgeon / Daily Light; tradução por IA — sem revisão humana",
+      "schema_version": "2",
+      "versao": "2.0",
+      "leituras": 1464,
+      "traduzidas_pt": 732,
+      "tamanho_bytes": 2930490,
+      "tamanho_mb": 2.93,
+      "sha256": "c9a917c5ae922244a383bdbbdf7fa73ca46c83019038bf30f36043cd7cd5fc05"
+    }
+  ]
+}
