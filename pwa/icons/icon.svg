@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#556b2f"/>
+  <path d="M256 150c-34-28-84-38-132-30v238c48-8 98 2 132 30 34-28 84-38 132-30V120c-48-8-98 2-132 30z" fill="#f7f3ea"/>
+  <path d="M256 150v238" stroke="#556b2f" stroke-width="10"/>
+  <g stroke="#8a7a4a" stroke-width="9" stroke-linecap="round">
+    <path d="M152 178c26-4 52 0 74 12M152 216c26-4 52 0 74 12M152 254c26-4 52 0 74 12"/>
+    <path d="M286 190c22-12 48-16 74-12M286 228c22-12 48-16 74-12M286 266c22-12 48-16 74-12"/>
+  </g>
+  <text x="256" y="452" text-anchor="middle" font-family="serif" font-size="44" fill="#f7f3ea">הגה</text>
+</svg>
