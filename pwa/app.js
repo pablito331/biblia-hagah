@@ -387,8 +387,9 @@ async function renderBiblia() {
       <button class="secundario" id="cap-ant">‹</button>
       <button class="secundario" id="cap-prox">›</button>
     </div>
-    <div class="card"><div class="linha"><input id="busca" placeholder="Buscar na Bíblia (sem acento serve)" style="flex:1">
-      <button id="btn-busca">Buscar</button></div><div id="resultados"></div></div>
+    <div class="card"><div class="linha"><input id="busca" type="search" placeholder="Buscar na Bíblia (sem acento serve)" style="flex:1">
+      <button id="btn-busca">Buscar</button>
+      <button class="secundario" id="limpar-busca" hidden>Limpar ✕</button></div><div id="resultados"></div></div>
     <div class="card"><h2>${esc(livro.nome)} ${leitura.capitulo}</h2>
       ${versosComp ? `<div class="comparar"><div><p class="muted">${leitura.traducao.toUpperCase()}</p>
         <p class="leitura">${htmlVersos(versos, leitura.traducao)}</p></div>
@@ -423,7 +424,22 @@ async function renderBiblia() {
   el.querySelectorAll(".vers").forEach((v) => v.onclick = () =>
     folhaVersiculo(leitura.livro, leitura.capitulo, Number(v.dataset.ver), v.dataset.trad));
   $("#btn-busca").onclick = buscar;
-  $("#busca").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
+  // Limpar a pesquisa: some o texto e os resultados, volta só a leitura.
+  const limparBusca = () => {
+    $("#busca").value = "";
+    $("#resultados").innerHTML = "";
+    $("#limpar-busca").hidden = true;
+    $("#busca").focus();
+  };
+  $("#limpar-busca").onclick = limparBusca;
+  $("#busca").oninput = (e) => {
+    $("#limpar-busca").hidden = !e.target.value;
+    if (!e.target.value.trim()) $("#resultados").innerHTML = "";
+  };
+  $("#busca").onkeydown = (e) => {
+    if (e.key === "Enter") buscar();
+    if (e.key === "Escape") limparBusca();
+  };
   rolarVersiculo();
 }
 function rolarVersiculo() {
@@ -443,6 +459,7 @@ async function buscar() {
   const caixa = $("#resultados");
   if (!termo) return;
   caixa.innerHTML = "<p class='muted'>Buscando…</p>";
+  const btnLimpar = $("#limpar-busca"); if (btnLimpar) btnLimpar.hidden = false;
   if (!indiceBusca) indiceBusca = await (await fetch("dados/busca-blivre.json")).json();
   const itens = indiceBusca.versiculos || indiceBusca.itens || indiceBusca;
   const achados = [];
