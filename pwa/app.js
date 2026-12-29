@@ -25,6 +25,19 @@ async function textoVersiculo(traducao, cod, cap, ver) {
   const d = await livroDados(traducao, cod);
   return ((d.capitulos[cap - 1] || [])[ver - 1]) || "";
 }
+async function textoIntervalo(traducao, cod, cap, ini, fim) {
+  const d = await livroDados(traducao, cod);
+  const versos = d.capitulos[cap - 1] || [];
+  const a = Math.max(1, ini || 1), b = Math.min(versos.length, fim || a);
+  return b >= a ? versos.slice(a - 1, b).join(" ") : "";
+}
+// A Edge Function devolve a referência como passage_id ("JHN.3.16");
+// na tela vai o nome em português.
+function referenciaPT(ref) {
+  const m = String(ref || "").match(/^([1-3]?[A-Z]{2,3})\.(\d+)\.(\d+)(?:-(\d+))?$/);
+  if (!m) return String(ref || "");
+  return `${nomeLivro(m[1])} ${m[2]}:${m[3]}${m[4] ? "-" + m[4] : ""}`;
+}
 
 // ---------- abas ----------
 const ABAS = [
@@ -114,13 +127,36 @@ async function renderInicio(periodoManual) {
       <button class="secundario" id="arq-buscar">Abrir</button></div>
       <div id="arq-resultado"></div></details></div>`;
   if (cont) $("#continuar").onclick = () => abrirVersiculo(cont.livro, cont.capitulo, cont.versiculo || 1, cont.traducao);
+  // Arquivo recolhido: Manhã e Noite do dia escolhido + Luz Diária.
+  // Ligado já, sem esperar o Supabase.
+  $("#arq-buscar").onclick = async () => {
+    const data = $("#arq-data").value; if (!data) return;
+    const [, mm, dd] = data.split("-");
+    const alvo = $("#arq-resultado");
+    try {
+      const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
+      const blocos = [];
+      for (const per of ["manha", "noite"]) {
+        const m = (mes.spurgeon || []).find((d) => d.dia === Number(dd) && d.periodo === per);
+        if (m) blocos.push(`<p><strong>Charles Spurgeon</strong> · ${per === "manha" ? "Manhã" : "Noite"} · ${esc(m.referencia || "")}</p>
+          <p>${esc(m.texto || "").replace(/\n+/g, "</p><p>")}</p>
+          <span class="selo">${esc(m.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>`);
+        const l = (mes.daily_light || []).find((d) => d.dia === Number(dd) && d.periodo === per);
+        if (l && (l.referencias || []).length) blocos.push(
+          `<p><strong>Luz Diária</strong> · ${per === "manha" ? "Manhã" : "Noite"}</p>
+           <p class="muted">${l.referencias.map((r) => esc(r.referencia)).join(" · ")}</p>`);
+      }
+      alvo.innerHTML = blocos.length ? blocos.join("") : "<p>Em breve.</p>";
+    } catch { alvo.innerHTML = "<p>Em breve.</p>"; }
+  };
   const dev = await devocionalDeHoje();
   if (meuToken !== renderToken || abaAtual !== "inicio") return;
   const periodo = periodoManual || (dev && dev.hora >= 18 ? "noite" : "manha");
   const rotulo = periodo === "manha" ? "Manhã" : "Noite";
   const sp = dev && (periodo === "manha" ? dev.manha : dev.noite);
   const luz = dev && (periodo === "manha" ? dev.luzManha : dev.luzNoite);
-  const base = sp ? await textoVersiculo("blivre", sp.livro, sp.capitulo, sp.versiculo_inicio || 1).catch(() => "") : "";
+  const base = sp ? await textoIntervalo("blivre", sp.livro, sp.capitulo,
+    sp.versiculo_inicio || 1, sp.versiculo_fim || sp.versiculo_inicio || 1).catch(() => "") : "";
   if (meuToken !== renderToken || abaAtual !== "inicio") return;
   const chips = `<div class="linha">
     <button class="secundario ${periodo === "manha" ? "ativo" : ""}" id="per-manha">Manhã</button>
@@ -139,15 +175,22 @@ async function renderInicio(periodoManual) {
   $("#per-manha").onclick = () => renderInicio("manha");
   $("#per-noite").onclick = () => renderInicio("noite");
   if (sp) $("#vd-capitulo").onclick = () => abrirVersiculo(sp.livro, sp.capitulo, sp.versiculo_inicio || 1, "blivre");
-  $("#vd-curtir").onclick = (e) => { e.target.textContent = "❤️ Curtido"; };
+  const chaveCurtida = hojeISO() + "|" + periodo;
+  const curtidas = guarda.get("curtidasDia", {});
+  const pintarCurtida = () => { $("#vd-curtir").textContent = curtidas[chaveCurtida] ? "❤️ Curtido" : "❤️ Curtir"; };
+  pintarCurtida();
+  $("#vd-curtir").onclick = () => {
+    if (curtidas[chaveCurtida]) delete curtidas[chaveCurtida]; else curtidas[chaveCurtida] = true;
+    guarda.set("curtidasDia", curtidas); pintarCurtida();
+  };
   $("#vd-comentar").onclick = () => abrirAba("comunidade");
   let vdiaNvi = null;
   $("#vd-compartilhar").onclick = () => HagahCompartilhar.versiculo(
     (vdiaNvi && (vdiaNvi.texto || vdiaNvi.text)) || base,
-    (vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || (sp && sp.referencia) || "");
+    referenciaPT((vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || (sp && sp.referencia) || ""));
   $("#vd-combo").onclick = () => {
     if (sp) HagahCompartilhar.combo({ versiculo: (vdiaNvi && (vdiaNvi.texto || vdiaNvi.text)) || base,
-      referencia: (vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || sp.referencia,
+      referencia: referenciaPT((vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || sp.referencia),
       titulo: sp.titulo, texto: sp.texto, autor: sp.autor || "Charles Haddon Spurgeon",
       selo: sp.marcador_traducao || "Tradução por IA — sem revisão humana" });
   };
@@ -184,8 +227,13 @@ async function renderInicio(periodoManual) {
       if (!t.innerHTML) {
         const partes = [];
         for (const r of luz.referencias) {
-          const txt = await textoVersiculo("blivre", r.livro, r.capitulo, r.versiculo_inicio || 1).catch(() => "");
-          partes.push(`<p class="leitura">${esc(txt)}</p><p class="muted">${esc(r.referencia)} · BLIVRE</p>`);
+          const txt = await textoIntervalo("blivre", r.livro, r.capitulo,
+            r.versiculo_inicio || 1, r.versiculo_fim || r.versiculo_inicio || 1).catch(() => "");
+          // Referência fora do cânon nos dados (ex.: "João 2:28-29") não
+          // mostra linha vazia: fica só a referência, sem inventar texto.
+          partes.push(txt
+            ? `<p class="leitura">${esc(txt)}</p><p class="muted">${esc(r.referencia)} · BLIVRE</p>`
+            : `<p class="muted">${esc(r.referencia)} · BLIVRE</p>`);
         }
         t.innerHTML = partes.join("");
       }
@@ -206,25 +254,12 @@ async function renderInicio(periodoManual) {
       if (alvo) alvo.innerHTML = `
         ${v.imagem_url || v.image_url ? `<img class="capa" src="${esc(v.imagem_url || v.image_url)}" alt="">` : ""}
         <p class="leitura">${esc(v.texto || v.text)}</p>
-        <p class="muted">${esc(v.referencia || v.reference || "")} · ${esc(v.traducao || "NVI")}</p>`;
+        <p class="muted">${esc(referenciaPT(v.referencia || v.reference || ""))} · ${esc(v.traducao || "NVI")}</p>`;
     }
     const vigentes = (avisos || []).filter((a) => !a.valido_ate || a.valido_ate >= hojeISO());
     if (vigentes.length) $("#avisos-inicio").innerHTML = vigentes.map((a) =>
       `<div class="card"><h2>${a.convite ? "✉️ " : "📣 "}${esc(a.titulo)}</h2><p>${esc(a.texto)}</p></div>`).join("");
   }
-  $("#arq-buscar").onclick = async () => {
-    const data = $("#arq-data").value; if (!data) return;
-    const [, mm, dd] = data.split("-");
-    try {
-      const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
-      const m = (mes.spurgeon || []).find((d) => d.dia === Number(dd) && d.periodo === "manha");
-      $("#arq-resultado").innerHTML = m
-        ? `<p><strong>Charles Spurgeon</strong> · ${esc(m.referencia || "")}</p>
-           <p>${esc(m.texto || "")}</p>
-           <span class="selo">Tradução por IA — sem revisão humana</span>`
-        : "<p>Em breve.</p>";
-    } catch { $("#arq-resultado").innerHTML = "<p>Em breve.</p>"; }
-  };
 }
 function compartilhar(texto) {
   if (navigator.share) navigator.share({ text: texto }).catch(() => {});
@@ -236,12 +271,19 @@ const leitura = Object.assign({ traducao: "blivre", livro: "GEN", capitulo: 1, v
   guarda.get("leitura", {}));
 async function renderBiblia() {
   const el = $("#aba-biblia");
+  const meuToken = renderToken;
   await livros();
+  // Estado salvo pode vir de versão antiga: valida antes de buscar arquivo.
+  if (!LIVROS.some((l) => l.codigo === leitura.livro)) leitura.livro = "GEN";
+  if (!["blivre", "onbv"].includes(leitura.traducao)) leitura.traducao = "blivre";
+  if (!["", "blivre", "onbv"].includes(leitura.comparar)) leitura.comparar = "";
   const livro = LIVROS.find((l) => l.codigo === leitura.livro) || LIVROS[0];
   const dados = await livroDados(leitura.traducao, leitura.livro);
+  if (meuToken !== renderToken || abaAtual !== "biblia") return;
   const caps = dados.capitulos.length;
-  if (leitura.capitulo > caps) leitura.capitulo = caps;
+  leitura.capitulo = Math.min(Math.max(1, leitura.capitulo || 1), caps);
   const versos = dados.capitulos[leitura.capitulo - 1] || [];
+  if (leitura.versiculo > versos.length) leitura.versiculo = 0;
   let versosComp = null;
   if (leitura.comparar && leitura.comparar !== leitura.traducao) {
     const dc = await livroDados(leitura.comparar, leitura.livro).catch(() => null);
@@ -292,8 +334,14 @@ async function renderBiblia() {
   const passo = (d) => {
     const idx = LIVROS.findIndex((l) => l.codigo === leitura.livro);
     leitura.capitulo += d; leitura.versiculo = 0;
-    if (leitura.capitulo < 1 && idx > 0) { leitura.livro = LIVROS[idx - 1].codigo; leitura.capitulo = 999; }
-    if (leitura.capitulo > caps && idx < LIVROS.length - 1) { leitura.livro = LIVROS[idx + 1].codigo; leitura.capitulo = 1; }
+    if (leitura.capitulo < 1) {
+      if (idx > 0) { leitura.livro = LIVROS[idx - 1].codigo; leitura.capitulo = 999; }
+      else leitura.capitulo = 1; // Gênesis 1: anterior não sai do cânon
+    }
+    if (leitura.capitulo > caps) {
+      if (idx < LIVROS.length - 1) { leitura.livro = LIVROS[idx + 1].codigo; leitura.capitulo = 1; }
+      else leitura.capitulo = caps; // Apocalipse 22: próximo não sai do cânon
+    }
     trocar();
   };
   $("#cap-ant").onclick = $("#cap-ant2").onclick = () => passo(-1);
@@ -338,7 +386,10 @@ async function buscar() {
     linhas.push(`<div class="resultado" data-cod="${cod}" data-cap="${cap}" data-ver="${ver}">
       <strong>${esc(nomeLivro(cod))} ${cap}:${ver}</strong><br>${esc(texto)}</div>`);
   }
-  caixa.innerHTML = linhas.length ? linhas.join("") : "<p>Nenhum versículo encontrado.</p>";
+  caixa.innerHTML = linhas.length
+    ? linhas.join("") + (achados.length >= 60
+        ? "<p class='muted'>Mostrando os primeiros 60 — refine a busca.</p>" : "")
+    : "<p>Nenhum versículo encontrado.</p>";
   caixa.querySelectorAll(".resultado").forEach((r) => r.onclick = () =>
     abrirVersiculo(r.dataset.cod, Number(r.dataset.cap), Number(r.dataset.ver), "blivre"));
 }
@@ -384,7 +435,13 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
     guarda.set("notas", notas); folhaVersiculo(cod, cap, ver, traducao);
   };
   $("#f-copiar").onclick = () => navigator.clipboard && navigator.clipboard.writeText(`${texto} — ${nomeLivro(cod)} ${cap}:${ver}`);
-  $("#f-compartilhar").onclick = () => HagahCompartilhar.versiculo(texto, `${nomeLivro(cod)} ${cap}:${ver}`);
+  $("#f-compartilhar").onclick = () => {
+    const nota = notas[chave];
+    const incluir = nota
+      ? confirm("Incluir sua anotação neste compartilhamento?\n\n" + nota) : false;
+    HagahCompartilhar.versiculo(texto, `${nomeLivro(cod)} ${cap}:${ver}`,
+      incluir ? nota : "");
+  };
   $("#f-original").onclick = () => {
     folha.hidden = true;
     abrirAba("estudo");
@@ -457,9 +514,9 @@ async function renderPerfil() {
       <label>Tamanho da letra<input id="pers-tamanho" type="range" min="15" max="28" value="${pers.tamanho || 19}"></label>
       <label>Plano de fundo<select id="pers-fundo">
         <option value="">Padrão</option>
-        <option value="linear-gradient(160deg,#2e3d1e,#556b2f)" ${pers.fundo ? "selected" : ""}>Verde Hagah</option>
-        <option value="linear-gradient(160deg,#1c2733,#35506b)">Azul noite</option>
-        <option value="linear-gradient(160deg,#3a2a1a,#7a5a33)">Terra</option></select></label>
+        <option value="linear-gradient(160deg,#2e3d1e,#556b2f)" ${pers.fundo === "linear-gradient(160deg,#2e3d1e,#556b2f)" ? "selected" : ""}>Verde Hagah</option>
+        <option value="linear-gradient(160deg,#1c2733,#35506b)" ${pers.fundo === "linear-gradient(160deg,#1c2733,#35506b)" ? "selected" : ""}>Azul noite</option>
+        <option value="linear-gradient(160deg,#3a2a1a,#7a5a33)" ${pers.fundo === "linear-gradient(160deg,#3a2a1a,#7a5a33)" ? "selected" : ""}>Terra</option></select></label>
       <p class="leitura">No princípio, Deus criou os céus e a terra.</p></div>
     <div class="card"><h2>Créditos</h2>
       <p class="muted">BLIVRE (CC BY 3.0 BR) · ONBV (CC BY-SA 4.0) · Original STEPBible (CC BY 4.0) ·
@@ -486,7 +543,9 @@ async function renderPerfil() {
     if (r.ok && dados.access_token) {
       guarda.set("sessao", { id: dados.user && dados.user.id, email: dados.user && dados.user.email, token: dados.access_token });
       renderPerfil();
-    } else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
+    } else if (r.ok) $("#login-estado").textContent =
+      "Conta criada. Confira seu email para confirmar e depois entre.";
+    else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
   };
   $("#entrar").onclick = () => auth("/auth/v1/token?grant_type=password",
     { email: $("#login-email").value, password: $("#login-senha").value });
@@ -502,8 +561,18 @@ async function renderPerfil() {
 // retorno do login Google (token no fragmento)
 if (location.hash.includes("access_token=")) {
   const p = new URLSearchParams(location.hash.slice(1));
-  guarda.set("sessao", { email: "", token: p.get("access_token") });
+  const token = p.get("access_token");
+  guarda.set("sessao", { email: "", token });
   history.replaceState(null, "", location.pathname);
+  // Completa id/email da sessão (o fragmento só traz o token).
+  const cfgG = (window.HAGAH_CONFIG || {}).supabase || {};
+  if (cfgG.url && cfgG.anonKey && token) {
+    fetch(cfgG.url.replace(/\/$/, "") + "/auth/v1/user", {
+      headers: { apikey: cfgG.anonKey, Authorization: "Bearer " + token } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => { if (u && u.id) guarda.set("sessao", { id: u.id, email: u.email || "", token }); })
+      .catch(() => {});
+  }
 }
 
 aplicarPersonalizacao();

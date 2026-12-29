@@ -25,7 +25,12 @@
     let y = 260;
     if (versiculo) {
       ctx.fillStyle = "#fffdf7"; ctx.font = "italic 52px Georgia, serif";
-      for (const l of quebrar(ctx, "“" + versiculo + "”", 880).slice(0, 8)) { ctx.fillText(l, 540, y); y += 68; }
+      // Com devocional junto (combo), o versículo ocupa menos linhas para
+      // autor e selo não caírem fora do cartão (1350px).
+      const maxLinhas = devocional ? 5 : 11;
+      const linhas = quebrar(ctx, "“" + versiculo + "”", 880);
+      for (const l of linhas.slice(0, maxLinhas)) { ctx.fillText(l, 540, y); y += 68; }
+      if (linhas.length > maxLinhas) { ctx.fillText("…", 540, y); y += 68; }
       if (referencia) { ctx.font = "700 38px Georgia, serif"; ctx.fillStyle = "#e8dfc8"; ctx.fillText(referencia, 540, y + 10); y += 90; }
     }
     if (devocional) {
@@ -33,7 +38,9 @@
       ctx.moveTo(240, y); ctx.lineTo(840, y); ctx.stroke(); y += 70;
       ctx.fillStyle = "#fffdf7"; ctx.font = "38px Georgia, serif";
       const trecho = devocional.length > 520 ? devocional.slice(0, 520).trim() + "…" : devocional;
-      for (const l of quebrar(ctx, trecho, 880).slice(0, 11)) { ctx.fillText(l, 540, y); y += 52; }
+      const reserva = (autor ? 76 : 0) + (selo ? 46 : 0) + 40;
+      const maxDev = Math.max(1, Math.floor((1350 - reserva - y) / 52));
+      for (const l of quebrar(ctx, trecho, 880).slice(0, maxDev)) { ctx.fillText(l, 540, y); y += 52; }
       if (autor) { ctx.font = "italic 34px Georgia, serif"; ctx.fillStyle = "#e8dfc8"; ctx.fillText("— " + autor, 540, y + 16); y += 60; }
       if (selo) { ctx.font = "26px sans-serif"; ctx.fillText(selo, 540, y + 10); }
     }
@@ -54,10 +61,11 @@
     return "baixado";
   }
   window.HagahCompartilhar = {
-    versiculo: async (texto, referencia) => compartilhar({
+    versiculo: async (texto, referencia, anotacao) => compartilhar({
       titulo: "Versículo do dia — Bíblia Hagah",
-      texto: `${texto} — ${referencia}`,
-      imagem: await cartao({ titulo: "Versículo do dia", versiculo: texto, referencia }) }),
+      texto: `${texto} — ${referencia}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
+      imagem: await cartao({ titulo: "Versículo do dia", versiculo: texto, referencia,
+        devocional: anotacao ? "Minha anotação: " + anotacao : "" }) }),
     devocional: async ({ titulo, texto, autor, selo, referencia }) => compartilhar({
       titulo: (titulo || "Devocional") + " — Bíblia Hagah",
       texto: `${titulo ? titulo + "\n" : ""}${texto}\n— ${autor || ""}${selo ? "\n" + selo : ""}`,

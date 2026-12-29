@@ -6,7 +6,7 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v2";
+const VERSAO = "hagah-pwa-v3";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
@@ -15,7 +15,7 @@ const ARQUIVOS_SHELL = [
   "./", "./index.html", "./app.js", "./supabase.js", "./estudo.js", "./comunidade.js", "./compartilhar.js", "./atualizacao.js", "./dados/livros.json", "./estilo.css",
   "./manifest.webmanifest", "./config.js",
   "./icons/icon-192.png", "./icons/icon-512.png",
-  "./icons/apple-touch-icon.png", "./icons/icon.svg"
+  "./icons/apple-touch-icon.png"
 ];
 // Quando a base for empacotada, listar aqui: "./base/blivre.db.gz", "./base/onbv.db.gz"
 const BASE_EMBUTIDA = [];
@@ -23,7 +23,9 @@ const BASE_EMBUTIDA = [];
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    await cache.addAll(ARQUIVOS_SHELL.filter(Boolean));
+    // Um arquivo ausente (ex.: config.js fora do deploy) não pode derrubar
+    // a instalação inteira: cache.addAll é tudo-ou-nada.
+    await Promise.allSettled(ARQUIVOS_SHELL.filter(Boolean).map((u) => cache.add(u)));
     if (BASE_EMBUTIDA.length) {
       const modulos = await caches.open(MODULOS);
       await modulos.addAll(BASE_EMBUTIDA);
@@ -54,6 +56,8 @@ self.addEventListener("fetch", (e) => {
   const { request } = e;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  // Supabase/YouVersion: sempre rede, nunca cache do shell.
+  if (url.origin !== self.location.origin && !ehDinamico(url)) return;
 
   if (ehModulo(url)) {
     e.respondWith((async () => {

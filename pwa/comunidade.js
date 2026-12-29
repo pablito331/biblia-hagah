@@ -57,10 +57,15 @@
     return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
   function hoje() {
-    var d = new Date();
-    return d.getFullYear() + "-" +
-      String(d.getMonth() + 1).padStart(2, "0") + "-" +
-      String(d.getDate()).padStart(2, "0");
+    return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  }
+  // Referência pode vir como passage_id ("JHN.3.16"): mostra em português.
+  var nomesLivros = null;
+  function referenciaPT(ref) {
+    var m = String(ref || "").match(/^([1-3]?[A-Z]{2,3})\.(\d+)\.(\d+)(?:-(\d+))?$/);
+    if (!m) return String(ref || "");
+    var nome = (nomesLivros && nomesLivros[m[1]]) || m[1];
+    return nome + " " + m[2] + ":" + m[3] + (m[4] ? "-" + m[4] : "");
   }
 
   // ---- Estado local (curtidas e comentários deste aparelho) ----
@@ -118,7 +123,7 @@
     }
     return {
       texto: String(texto),
-      referencia: ref ? String(ref) : "",
+      referencia: ref ? referenciaPT(ref) : "",
       imagem: (v.imagem || v.image || v.imagem_url) || null,
       data: v.data || dados.data || hoje()
     };
@@ -127,6 +132,13 @@
   function HagahComunidade(raiz) {
     if (!raiz) return;
     estilos();
+    if (!nomesLivros) {
+      fetch("dados/livros.json").then(function (r) { return r.json(); })
+        .then(function (livros) {
+          nomesLivros = {};
+          livros.forEach(function (l) { nomesLivros[l.codigo] = l.nome; });
+        }).catch(function () { nomesLivros = {}; });
+    }
     raiz.innerHTML = "";
     var estado = lerLocal();
 
@@ -169,10 +181,15 @@
         else estado.curtidas[chave] = true;
         gravarLocal(estado);
         pintarCurtida();
-        if (estado.curtidas[chave]) {
-          var s1 = null; try { s1 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
-          if (s1 && s1.id) rest("POST", "/rest/v1/curtidas_dia",
-            { perfil_id: s1.id, data: v.data || hoje() });
+        var s1 = null; try { s1 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
+        if (s1 && s1.id) {
+          if (estado.curtidas[chave]) {
+            rest("POST", "/rest/v1/curtidas_dia",
+              { perfil_id: s1.id, data: v.data || hoje() });
+          } else {
+            rest("DELETE", "/rest/v1/curtidas_dia?perfil_id=eq." +
+              encodeURIComponent(s1.id) + "&data=eq." + encodeURIComponent(v.data || hoje()));
+          }
         }
       });
 
@@ -180,6 +197,10 @@
       var btnCompartilhar = el("button", "hc-botao", "Compartilhar");
       btnCompartilhar.type = "button";
       btnCompartilhar.addEventListener("click", function () {
+        if (window.HagahCompartilhar && HagahCompartilhar.versiculo) {
+          HagahCompartilhar.versiculo(v.texto, v.referencia || "");
+          return;
+        }
         var texto = v.referencia ? v.texto + " — " + v.referencia : v.texto;
         if (navigator.share) {
           navigator.share({ title: "Bíblia Hagah", text: texto }).catch(function () { /* cancelou */ });

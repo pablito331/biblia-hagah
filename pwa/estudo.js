@@ -112,7 +112,9 @@
   }
   function mb(bytes) {
     var n = Number(bytes);
-    return n > 0 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : null;
+    if (!(n > 0)) return null;
+    return n < 104857 ? Math.round(n / 1024) + " KB"
+      : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
   }
   function semAcento(t) {
     return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -157,13 +159,13 @@
       var desc = primeiro(item, ["descricao", "resumo", "texto", "description"]);
       if (desc && String(desc) !== String(titulo)) div.appendChild(el("div", null, String(desc)));
       var metas = [];
-      var autor = primeiro(item, ["autor", "marcador"]);
+      var autor = primeiro(item, ["autor", "marcador", "selo"]);
       if (autor) metas.push(String(autor));
       if (item.tipo) metas.push(String(item.tipo).replace(/_/g, " "));
       if (item.secoes) metas.push(item.secoes + " seções");
       if (item.capitulos) metas.push(item.capitulos + " capítulos");
       if (item.versiculos && typeof item.versiculos === "number") metas.push(item.versiculos + " versículos");
-      var tam = mb(item.tamanho_bytes);
+      var tam = mb(item.tamanho_bytes || item.tamanho);
       if (tam) metas.push(tam);
       if (item.embutido_no_apk) metas.push("já vem no app");
       if (metas.length) div.appendChild(el("div", "he-meta", metas.join(" · ")));
@@ -229,7 +231,7 @@
     var paineis = {
       "utley": function (caixa) {
         return buscar("utley-livros.json").then(function (d) {
-          var itens = listaDe(d, ["livros", "itens", "modulos"]);
+          var itens = listaDe(d, ["volumes", "livros", "itens", "modulos"]);
           if (itens.length) { listaSimples(caixa, itens); return; }
           return doCatalogo(["comentario"], "utley-").then(function (mods) {
             listaSimples(caixa, mods);
@@ -244,9 +246,32 @@
       "ilustrados": function (caixa) {
         return buscar("ilustrados.json").then(function (d) {
           var itens = listaDe(d, ["itens", "ilustrados", "modulos", "estudos"]);
-          if (itens.length) { listaSimples(caixa, itens); return; }
-          return doCatalogo(["estudo_ilustrado"], "ilustrado-").then(function (mods) {
-            listaSimples(caixa, mods);
+          if (!itens.length) {
+            return doCatalogo(["estudo_ilustrado"], "ilustrado-").then(function (mods) {
+              listaSimples(caixa, mods);
+            });
+          }
+          itens.forEach(function (item) {
+            itemGenerico(caixa, item);
+            var partes = Array.isArray(item.partes) ? item.partes : [];
+            if (!partes.length) return;
+            var det = el("details", "he-item");
+            det.appendChild(el("summary", null, "Abrir as " + partes.length + " partes"));
+            partes.forEach(function (p) {
+              var div = el("div", "he-item");
+              div.appendChild(el("b", null,
+                (p.ordem ? p.ordem + ". " : "") + String(p.titulo || "")));
+              if (p.referencia) div.appendChild(el("div", "he-meta", String(p.referencia)));
+              var texto = primeiro(p, ["explicacao", "texto_resumido", "texto_blivre", "texto_nota"]);
+              if (texto) div.appendChild(el("div", null, String(texto)));
+              var img = p.imagem && typeof p.imagem === "object" ? p.imagem : null;
+              if (img && (img.legenda || img.credito)) {
+                div.appendChild(el("div", "he-meta",
+                  [img.legenda, img.credito].filter(Boolean).join(" · ")));
+              }
+              det.appendChild(div);
+            });
+            caixa.appendChild(det);
           });
         });
       },
@@ -265,19 +290,22 @@
           var lugares = listaDe(d, ["lugares", "itens"]);
           listaComBusca(caixa, lugares,
             function (l) {
-              return [l.nome, l.nome_atual, l.pais, l.regiao].filter(Boolean).join(" ");
+              return [l.nome_pt, l.nome_en, l.nome, l.nome_atual, l.pais, l.regiao]
+                .filter(Boolean).join(" ");
             },
             function (cx, l) {
               var div = el("div", "he-item");
-              div.appendChild(el("b", null, String(primeiro(l, ["nome", "name", "id"]) || "")));
+              div.appendChild(el("b", null,
+                String(primeiro(l, ["nome_pt", "nome_en", "nome", "name", "id"]) || "")));
               var metas = [];
+              if (l.nome_pt && l.nome_en && l.nome_pt !== l.nome_en) metas.push(l.nome_en);
               if (l.nome_atual) metas.push("hoje: " + l.nome_atual);
               if (l.pais) metas.push(String(l.pais));
               if (l.regiao) metas.push(String(l.regiao));
               if (l.confianca) metas.push("identificação: " + l.confianca);
               var n = Array.isArray(l.versiculos) ? l.versiculos.length
                 : (l.total_versiculos || l.versiculos);
-              if (typeof n === "number" && n > 0) metas.push(n + " versículos");
+              if (typeof n === "number" && n > 0) metas.push(n + (n === 1 ? " versículo" : " versículos"));
               if (metas.length) div.appendChild(el("div", "he-meta", metas.join(" · ")));
               cx.appendChild(div);
             }, "Buscar lugar");
@@ -291,12 +319,19 @@
             div.appendChild(el("b", null, String(primeiro(r, ["nome", "titulo", "id"]) || "")));
             var desc = primeiro(r, ["descricao", "resumo"]);
             if (desc) div.appendChild(el("div", null, String(desc)));
+            if (r.marcador) div.appendChild(el("div", "he-meta", String(r.marcador)));
+            if (r.nota_incerteza) div.appendChild(el("div", "he-meta", String(r.nota_incerteza)));
             var paradas = primeiro(r, ["paradas", "pontos", "etapas"]);
             if (Array.isArray(paradas) && paradas.length) {
               var nomes = paradas.map(function (p) {
                 if (typeof p === "string") return p;
                 var nome = primeiro(p, ["nome", "lugar", "titulo"]) || "";
-                var ref = primeiro(p, ["referencia", "versiculo", "ref"]);
+                var ref = primeiro(p, ["referencia", "ref"]);
+                if (!ref && p.livro && p.capitulo) {
+                  var livro = LIVROS.filter(function (l) { return l[0] === p.livro; })[0];
+                  ref = (livro ? livro[1] : p.livro) + " " + p.capitulo +
+                    (p.versiculo ? ":" + p.versiculo : "");
+                }
                 return ref ? nome + " (" + ref + ")" : nome;
               }).filter(Boolean);
               if (nomes.length) div.appendChild(el("div", "he-meta", nomes.join(" → ")));
@@ -319,13 +354,17 @@
             },
             function (cx, e) {
               var div = el("div", "he-item");
-              var quando = primeiro(e, ["ano", "data", "quando", "periodo"]);
+              var quando = primeiro(e, ["ano_rotulo", "data", "quando", "periodo", "ano"]);
               var titulo = primeiro(e, ["titulo", "nome", "evento"]) || "";
               div.appendChild(el("b", null, quando ? quando + " — " + titulo : String(titulo)));
               var desc = primeiro(e, ["descricao", "resumo", "texto"]);
               if (desc) div.appendChild(el("div", null, String(desc)));
-              var ref = primeiro(e, ["referencia", "versiculo", "ref"]);
-              if (ref) div.appendChild(el("div", "he-meta", String(ref)));
+              var refs = Array.isArray(e.versiculos) ? e.versiculos.slice(0, 6).join(" · ")
+                : primeiro(e, ["referencia", "versiculo", "ref"]);
+              if (refs) div.appendChild(el("div", "he-meta", String(refs)));
+              if (e.titulo_marcador) {
+                div.appendChild(el("div", "he-meta", String(e.titulo_marcador)));
+              }
               cx.appendChild(div);
             }, "Buscar evento");
         });
@@ -342,7 +381,7 @@
       "original": painelOriginal
     };
 
-    function painelOriginal(caixa) {
+    function painelOriginal(caixa, preset) {
       var linha = el("div", "he-linha");
       var selLivro = el("select", "he-sel");
       selLivro.setAttribute("aria-label", "Livro");
@@ -369,10 +408,11 @@
         }
         selCap.value = "1";
       }
-      selLivro.value = "GEN";
+      selLivro.value = (preset && preset.livro) || "GEN";
       selLivro.addEventListener("change", encherCapitulos);
       encherCapitulos();
-      selCap.value = "1";
+      selCap.value = String((preset && preset.capitulo) || 1);
+      numVer.value = String((preset && preset.versiculo) || 1);
 
       function palavrasDoVersiculo(dados, cap, ver) {
         if (!dados) return null;
@@ -414,6 +454,12 @@
           if (AT[cod]) grade.dir = "rtl";
           palavras.forEach(function (p) {
             if (typeof p === "string") p = { palavra: p };
+            // Formato exportado em dados/original/: [palavra, transliteração,
+            // gloss PT, classe, Strong, lemma].
+            if (Array.isArray(p)) {
+              p = { palavra: p[0], transliteracao: p[1], gloss_pt: p[2],
+                    classe: p[3], strong: p[4], lemma: p[5] };
+            }
             var texto = primeiro(p, ["palavra", "texto", "original", "forma", "word"]);
             if (!texto) return;
             var cartao = el("div", "he-palavra");
@@ -434,10 +480,13 @@
           });
           if (!grade.children.length) { emBreve(area); return; }
           area.appendChild(grade);
+          area.appendChild(el("p", "he-meta",
+            "Fonte humana — STEPBible (CC BY 4.0); gloss em português com selo da fonte no módulo."));
         });
       }
       botao.addEventListener("click", mostrar);
       numVer.addEventListener("keydown", function (e) { if (e.key === "Enter") mostrar(); });
+      if (preset) mostrar();
     }
 
     // ---- Grade e navegação ----
@@ -463,7 +512,7 @@
         }
       });
     }
-    function abrir(card) {
+    function abrir(card, preset) {
       raiz.innerHTML = "";
       var voltar = el("button", "he-voltar", "← Voltar");
       voltar.type = "button";
@@ -482,7 +531,7 @@
       raiz.appendChild(voltar);
       raiz.appendChild(painel);
       corpo.innerHTML = "";
-      var resultado = paineis[card.id] ? paineis[card.id](corpo) : null;
+      var resultado = paineis[card.id] ? paineis[card.id](corpo, preset) : null;
       if (resultado && resultado.catch) {
         resultado.catch(function () {
           if (!corpo.children.length) emBreve(corpo);
@@ -491,12 +540,21 @@
     }
 
     mostrarGrade();
-    return { voltar: mostrarGrade, abrir: function (id) {
+    var api = { voltar: mostrarGrade, abrir: function (id) {
       var card = CARDS.filter(function (c) { return c.id === id; })[0];
       if (card) abrir(card);
+    }, abrirOriginal: function (livro, capitulo, versiculo) {
+      var card = CARDS.filter(function (c) { return c.id === "original"; })[0];
+      abrir(card, { livro: livro, capitulo: capitulo, versiculo: versiculo });
     } };
+    HagahEstudo._atual = api;
+    return api;
   }
 
   HagahEstudo.render = HagahEstudo;
+  // Folha do versículo (app.js): abre o Original já no versículo tocado.
+  HagahEstudo.abrirOriginal = function (livro, capitulo, versiculo) {
+    if (HagahEstudo._atual) HagahEstudo._atual.abrirOriginal(livro, capitulo, versiculo);
+  };
   window.HagahEstudo = HagahEstudo;
 })();
