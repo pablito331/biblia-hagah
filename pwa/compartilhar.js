@@ -61,10 +61,10 @@
     return "baixado";
   }
   window.HagahCompartilhar = {
-    versiculo: async (texto, referencia, anotacao) => compartilhar({
-      titulo: "Versículo do dia — Bíblia Hagah",
+    versiculo: async (texto, referencia, anotacao, tituloCartao) => compartilhar({
+      titulo: (tituloCartao || "Versículo do dia") + " — Bíblia Hagah",
       texto: `${texto} — ${referencia}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
-      imagem: await cartao({ titulo: "Versículo do dia", versiculo: texto, referencia,
+      imagem: await cartao({ titulo: tituloCartao || "Versículo do dia", versiculo: texto, referencia,
         devocional: anotacao ? "Minha anotação: " + anotacao : "" }) }),
     devocional: async ({ titulo, texto, autor, selo, referencia }) => compartilhar({
       titulo: (titulo || "Devocional") + " — Bíblia Hagah",

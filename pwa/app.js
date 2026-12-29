@@ -275,25 +275,31 @@ async function renderInicio(periodoManual) {
     <button class="secundario ${periodo === "noite" ? "ativo" : ""}" id="per-noite">Noite</button></div>`;
   // Início é só o devocional nosso (Spurgeon/Luz Diária). O versículo do
   // dia da YouVersion vive só na Comunidade (decisão do Pablo, 29/12/2026).
-  // Devocional Spurgeon recolhido, identificado já recolhido
+  // Palavra e devocional em cartões separados (decisão do Pablo, 29/12/2026):
+  // cartão próprio da palavra acima, cartão do devocional recolhido abaixo;
+  // trocar Manhã/Noite troca palavra + texto juntos.
   if (sp) {
-    $("#devocional").innerHTML = `<div class="card"><h2>Devocional de hoje</h2>${chips}
-      <p><strong>Charles Spurgeon</strong> · Manhã e Noite · ${esc(dev.dataLonga)} · ${rotulo}</p>
-      <span class="selo">${esc(sp.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
-      ${base ? `<p class="leitura">${esc(base)}</p><p class="muted">${esc(sp.referencia || "")} · BLIVRE</p>` : ""}
-      <div class="linha"><button class="secundario" id="dev-abrir">Ler o devocional</button>
-      <button class="secundario" id="dev-capitulo">Ler o capítulo</button>
-      <button class="secundario" id="dev-compartilhar">Compartilhar</button>
-      <button class="secundario" id="dev-combo">Versículo + devocional</button></div>
-      <div id="dev-texto" hidden>
-        <p>${esc(sp.texto || "").replace(/\n+/g, "</p><p>")}</p>
-        <p class="muted">${esc(sp.autor || "Charles Haddon Spurgeon")} · ${esc(sp.obra || "Morning and Evening (Manhã e Noite)")}</p>
-      </div></div>`;
+    $("#devocional").innerHTML = `
+      <div class="card"><h2>Palavra da ${periodo === "manha" ? "manhã" : "noite"}</h2>${chips}
+        ${base ? `<p class="leitura">${esc(base)}</p><p class="muted">${esc(sp.referencia || "")} · BLIVRE</p>` : ""}
+        <div class="linha"><button class="secundario" id="dev-capitulo">Ler o capítulo</button>
+        <button class="secundario" id="palavra-compartilhar">Compartilhar</button></div></div>
+      <div class="card"><h2>Devocional da ${periodo === "manha" ? "manhã" : "noite"}</h2>
+        <p><strong>Charles Spurgeon</strong> · Manhã e Noite · ${esc(dev.dataLonga)} · ${rotulo}</p>
+        <span class="selo">${esc(sp.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
+        <div class="linha"><button class="secundario" id="dev-abrir">Ler o devocional</button>
+        <button class="secundario" id="dev-compartilhar">Compartilhar</button>
+        <button class="secundario" id="dev-combo">Palavra + devocional</button></div>
+        <div id="dev-texto" hidden>
+          <p>${esc(sp.texto || "").replace(/\n+/g, "</p><p>")}</p>
+          <p class="muted">${esc(sp.autor || "Charles Haddon Spurgeon")} · ${esc(sp.obra || "Morning and Evening (Manhã e Noite)")}</p>
+        </div></div>`;
     const dadosDev = { titulo: sp.titulo, texto: sp.texto, autor: sp.autor || "Charles Haddon Spurgeon",
       selo: sp.marcador_traducao || "Tradução por IA — sem revisão humana", referencia: sp.referencia };
     $("#per-manha").onclick = () => renderInicio("manha");
     $("#per-noite").onclick = () => renderInicio("noite");
     $("#dev-capitulo").onclick = () => abrirVersiculo(sp.livro, sp.capitulo, sp.versiculo_inicio || 1, "blivre");
+    $("#palavra-compartilhar").onclick = () => HagahCompartilhar.versiculo(base, sp.referencia || "", "", "Palavra da " + (periodo === "manha" ? "manhã" : "noite"));
     $("#dev-compartilhar").onclick = () => HagahCompartilhar.devocional(dadosDev);
     $("#dev-combo").onclick = () => HagahCompartilhar.combo(Object.assign({ versiculo: base }, dadosDev));
     $("#dev-abrir").onclick = (e) => {

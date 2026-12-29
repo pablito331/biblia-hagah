@@ -82,3 +82,5 @@ nav#abas .nav-perfil{display:none}
 .perfil-cabeca{margin-bottom:10px}
 .perfil-cabeca .glifo{font-size:44px;line-height:1}
 .nav-perfil-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+
+#devocional{display:grid;gap:12px}
