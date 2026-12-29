@@ -73,7 +73,7 @@
     // a chave da YouVersion fica só no secret do Supabase.
     versiculoDoDia: function () { return get("/functions/v1/versiculo-do-dia"); },
     igrejas: function (cidade) {
-      return get("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao" +
+      return get("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes" +
         "&ativa=eq.true" +
         (cidade ? "&cidade=ilike." + encodeURIComponent(cidade) : "") +
         "&order=cidade.asc,nome.asc");

@@ -770,7 +770,7 @@
           textos.appendChild(el("strong", null, igreja.nome || ""));
           var meta = [
             [igreja.cidade, igreja.estado].filter(Boolean).join("/"),
-            igreja.denominacao, igreja.endereco
+            igreja.denominacao, igreja.endereco, igreja.detalhes
           ].filter(Boolean).join(" · ");
           if (meta) textos.appendChild(el("div", "muted", meta));
           linha.appendChild(textos);
@@ -1202,7 +1202,7 @@
       carregarLivros(),
       window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function"
         ? window.HagahSupabase.igrejas().catch(function () { return null; })
-        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao" +
+        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes" +
             "&ativa=eq.true&order=cidade.asc,nome.asc"),
       ctx.logado
         ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,mostrar_nome," +
