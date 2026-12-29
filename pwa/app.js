@@ -32,6 +32,7 @@ const ABAS = [
   ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"],
 ];
 let abaAtual = "inicio";
+let renderToken = 0;
 function montarAbas() {
   $("#abas").innerHTML = ABAS.map(([id, g, n]) =>
     `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("");
@@ -39,6 +40,7 @@ function montarAbas() {
 }
 async function abrirAba(id) {
   abaAtual = id;
+  const meuToken = ++renderToken;
   document.querySelectorAll(".aba").forEach((s) => s.hidden = s.id !== "aba-" + id);
   montarAbas();
   if (id === "inicio") renderInicio();
@@ -73,6 +75,7 @@ async function devocionalDeHoje() {
   } catch { return null; }
 }
 async function renderInicio() {
+  const meuToken = renderToken;
   const el = $("#aba-inicio");
   const { seq, total } = registrarDia();
   const cont = guarda.get("continuar", null);
@@ -93,6 +96,7 @@ async function renderInicio() {
   // versículo do dia (YouVersion via Supabase, cache diário no servidor)
   if (window.HagahSupabase && HagahSupabase.ativo) {
     const v = await HagahSupabase.versiculoDoDia().catch(() => null);
+    if (meuToken !== renderToken || abaAtual !== "inicio") return;
     if (v && (v.texto || v.text)) {
       $("#vdia").innerHTML = `<div class="card"><h2>Versículo do dia</h2>
         ${v.imagem_url || v.image_url ? `<img class="capa" src="${esc(v.imagem_url || v.image_url)}" alt="">` : ""}
@@ -118,6 +122,7 @@ async function renderInicio() {
   }
   // devocional nosso (Spurgeon, humano; tradução por IA marcada), recolhido
   const dev = await devocionalDeHoje();
+  if (meuToken !== renderToken || abaAtual !== "inicio") return;
   if (dev) {
     const manha = dev.manha || dev.morning || dev;
     const base = (manha.livro || manha.livro_codigo) ? await textoVersiculo("blivre", manha.livro || manha.livro_codigo, manha.capitulo, manha.versiculo_inicio || 1).catch(() => "") : "";
@@ -414,7 +419,7 @@ async function renderPerfil() {
       body: JSON.stringify(corpo) });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && dados.access_token) {
-      guarda.set("sessao", { email: dados.user && dados.user.email, token: dados.access_token });
+      guarda.set("sessao", { id: dados.user && dados.user.id, email: dados.user && dados.user.email, token: dados.access_token });
       renderPerfil();
     } else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
   };

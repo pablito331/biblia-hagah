@@ -6,8 +6,8 @@
 // - Curtir / comentar / compartilhar no cartão do versículo do dia.
 //   Sempre guardado no aparelho (localStorage); com Supabase configurado
 //   (window.HAGAH_CONFIG.supabase {url, anonKey}, injetado no deploy),
-//   tenta também o REST nas tabelas curtidas_versiculo_do_dia e
-//   comentarios_versiculo_do_dia — se o RLS recusar, fica só local,
+//   tenta também o REST nas tabelas curtidas_dia e
+//   comentarios_dia — se o RLS recusar, fica só local,
 //   sem erro na tela. Nenhuma chave mora neste arquivo.
 // - Igrejas por cidade: input filtra a lista do Supabase (tabela igrejas,
 //   via HagahSupabase.igrejas ou REST direto com a mesma config).
@@ -87,11 +87,13 @@
   function rest(metodo, caminho, corpo) {
     var cfg = configSupabase();
     if (!cfg) return Promise.resolve(null);
+    var sessao = null;
+    try { sessao = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
     return fetch(cfg.url + caminho, {
       method: metodo,
       headers: {
         apikey: cfg.anon,
-        Authorization: "Bearer " + cfg.anon,
+        Authorization: "Bearer " + ((sessao && sessao.token) || cfg.anon),
         "Content-Type": "application/json",
         Prefer: "return=minimal"
       },
@@ -168,8 +170,9 @@
         gravarLocal(estado);
         pintarCurtida();
         if (estado.curtidas[chave]) {
-          rest("POST", "/rest/v1/curtidas_versiculo_do_dia",
-            { referencia: v.referencia, data: v.data || hoje() });
+          var s1 = null; try { s1 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
+          if (s1 && s1.id) rest("POST", "/rest/v1/curtidas_dia",
+            { perfil_id: s1.id, data: v.data || hoje() });
         }
       });
 
@@ -250,8 +253,10 @@
         gravarLocal(estado);
         campo.value = "";
         desenharComentarios(null);
-        rest("POST", "/rest/v1/comentarios_versiculo_do_dia",
-          { referencia: v.referencia, data: v.data || hoje(), texto: texto })
+        var s2 = null; try { s2 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
+        (s2 && s2.id ? rest("POST", "/rest/v1/comentarios_dia",
+          { perfil_id: s2.id, data: v.data || hoje(), texto: texto })
+          : Promise.resolve(null))
           .then(function (ok) {
             status.textContent = ok ? "Comentário enviado." : "Guardado neste aparelho.";
           });
@@ -267,8 +272,8 @@
         if (!areaComentarios.hidden) {
           campo.focus();
           // Comentários públicos do dia, quando o Supabase estiver ligado.
-          rest("GET", "/rest/v1/comentarios_versiculo_do_dia" +
-            "?select=texto,autor_nome,criado_em" +
+          rest("GET", "/rest/v1/comentarios_dia" +
+            "?select=texto,perfil_id,criado_em&removido=eq.false" +
             "&data=eq." + encodeURIComponent(v.data || hoje()) +
             "&order=criado_em.asc&limit=100")
             .then(function (remotos) {

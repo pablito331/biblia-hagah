@@ -1,0 +1,11 @@
+project_id = "biblia-hagah"
+
+[auth]
+site_url = "https://pablito331.github.io/biblia-hagah/"
+additional_redirect_urls = ["https://pablito331.github.io/biblia-hagah/"]
+
+[functions.versiculo-do-dia]
+verify_jwt = false
+
+[functions.saude]
+verify_jwt = false
