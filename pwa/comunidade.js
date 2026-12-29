@@ -1,388 +1,1243 @@
-// Bíblia Hagah PWA — aba Comunidade (JS puro, sem framework).
-// Uso: HagahComunidade(elemento)
-// - Versículo do dia: window.HagahSupabase.versiculoDoDia() quando existir
-//   (Edge Function; a chave da YouVersion fica só no servidor). Sem dado
-//   real, a tela mostra só "Em breve." — nenhum versículo inventado.
-// - Curtir / comentar / compartilhar no cartão do versículo do dia.
-//   Sempre guardado no aparelho (localStorage); com Supabase configurado
-//   (window.HAGAH_CONFIG.supabase {url, anonKey}, injetado no deploy),
-//   tenta também o REST nas tabelas curtidas_dia e
-//   comentarios_dia — se o RLS recusar, fica só local,
-//   sem erro na tela. Nenhuma chave mora neste arquivo.
-// - Igrejas por cidade: input filtra a lista do Supabase (tabela igrejas,
-//   via HagahSupabase.igrejas ou REST direto com a mesma config).
-// - Sem mensagem privada: interação é só no cartão público do dia.
+// Bíblia Hagah PWA — aba Comunidade, igual ao Space, sem mock e sem
+// mensagem privada: tudo é público no cartão do versículo do dia.
+//
+// - Versículo do dia: Edge Function versiculo-do-dia (cache diário no
+//   servidor; a chave da YouVersion nunca vem para o cliente).
+// - Curtir/comentar/compartilhar: tabelas curtidas_dia/comentarios_dia,
+//   com a sessão do Perfil (localStorage hagah_sessao {id,email,token}).
+//   Quem curtiu/comentou aparece com nome/cidade/igreja só se a pessoa
+//   liberou no perfil (mostrar_nome/mostrar_cidade/mostrar_igreja);
+//   primeiro os da própria igreja (perfis.igreja_id), o resto só no
+//   "Ver todos". Antes da primeira interação, o aviso prévio do Space.
+// - Avisos: tabela avisos, filtrados por audiência (vinculos_igreja) e
+//   validade; fechar guarda só neste aparelho. Sem aviso vigente, some.
+// - Igrejas por cidade: tabela igrejas; logado escolhe a minha igreja e
+//   segue outras congregações (vinculos_igreja membro/seguidor). Sem
+//   login, mostra a lista e pede para entrar no Perfil.
+// - Enviar devocional: só quem tem papel pastor/equipe/admin ativo na
+//   tabela papeis (respeitando o RLS: pastor envia para a igreja dele;
+//   geral só admin ou equipe com pode_gerenciar). Entra pendente.
+// - Sem config/sem dado: "Em breve." seco. Nada é inventado e nada fica
+//   guardado local fingindo que foi publicado.
 (function () {
   "use strict";
 
-  var CHAVE_LOCAL = "hagah-comunidade-v1";
+  var geracao = 0;
+  var livrosCache = null; // Promise<[{codigo,nome,capitulos}]>
 
-  function estilos() {
-    if (document.getElementById("hagah-comunidade-css")) return;
-    var s = document.createElement("style");
-    s.id = "hagah-comunidade-css";
-    s.textContent =
-      ".hc-cartao{border:1px solid color-mix(in srgb,var(--texto,#26241d) 16%,transparent);" +
-      "border-radius:16px;padding:16px;margin-bottom:14px}" +
-      ".hc-cartao h3{margin:0 0 10px;font-size:17px}" +
-      ".hc-versiculo{font-size:19px;line-height:1.55;margin:0 0 6px}" +
-      ".hc-ref{font-weight:600;opacity:.8;margin:0 0 12px}" +
-      ".hc-acoes{display:flex;gap:8px;flex-wrap:wrap}" +
-      ".hc-botao{background:transparent;color:var(--texto,#26241d);border:1px solid " +
-      "color-mix(in srgb,var(--texto,#26241d) 30%,transparent);border-radius:999px;" +
-      "padding:8px 16px;font:inherit;cursor:pointer}" +
-      ".hc-botao[aria-pressed='true']{background:var(--verde,#556b2f);color:#fff;border-color:transparent}" +
-      ".hc-acao{background:var(--verde,#556b2f);color:#fff;border:0;border-radius:999px;" +
-      "padding:9px 18px;font:inherit;cursor:pointer}" +
-      ".hc-comentarios{margin-top:12px}" +
-      ".hc-comentario{padding:8px 0;border-top:1px solid color-mix(in srgb,var(--texto,#26241d) 12%,transparent)}" +
-      ".hc-comentario .quem{font-size:13px;opacity:.72}" +
-      ".hc-campo{font:inherit;color:var(--texto,#26241d);background:var(--cartao,#fffdf7);" +
-      "border:1px solid color-mix(in srgb,var(--texto,#26241d) 28%,transparent);border-radius:10px;" +
-      "padding:9px 11px;width:100%}" +
-      ".hc-linha{display:flex;gap:8px;margin:10px 0}.hc-linha .hc-campo{flex:1}" +
-      ".hc-meta{font-size:13px;opacity:.72}" +
-      ".hc-igreja{padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--texto,#26241d) 12%,transparent)}" +
-      ".hc-igreja b{display:block}";
-    document.head.appendChild(s);
-  }
-
+  // ---------- utilidades ----------
   function el(tag, classe, texto) {
     var e = document.createElement(tag);
     if (classe) e.className = classe;
     if (texto != null) e.textContent = texto;
     return e;
   }
+  function botao(texto, classe, aoClicar) {
+    var b = el("button", classe || "secundario", texto);
+    b.type = "button";
+    if (aoClicar) b.addEventListener("click", aoClicar);
+    return b;
+  }
   function semAcento(t) {
     return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
-  function hoje() {
+  function hojeISO() {
     return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   }
-  // Referência pode vir como passage_id ("JHN.3.16"): mostra em português.
-  var nomesLivros = null;
-  function referenciaPT(ref) {
+  function dataCurta(iso) {
+    var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[3] + "/" + m[2] : "";
+  }
+  function httpUrl(u) {
+    return typeof u === "string" && /^https?:\/\//.test(u) ? u : null;
+  }
+  function lerJSON(chave, padrao) {
+    try {
+      var v = JSON.parse(localStorage.getItem(chave) || "null");
+      return v == null ? padrao : v;
+    } catch (e) { return padrao; }
+  }
+  function gravarJSON(chave, valor) {
+    try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) { /* sem espaço: segue */ }
+  }
+
+  function estilos() {
+    if (document.getElementById("hagah-comunidade-css")) return;
+    var s = document.createElement("style");
+    s.id = "hagah-comunidade-css";
+    s.textContent =
+      ".hc-versiculo{font-family:var(--fonte-leitura,Georgia,serif);font-size:22px;line-height:1.45;margin:10px 0 6px}" +
+      ".hc-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}" +
+      ".hc-acoes button{flex:1 1 120px;min-height:44px}" +
+      ".hc-acoes button[aria-pressed='true']{border-color:var(--verde);color:var(--verde);font-weight:700}" +
+      ".hc-pessoas{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}" +
+      ".hc-pessoa{display:flex;align-items:center;gap:8px;border:1px solid var(--borda);border-radius:999px;padding:4px 12px 4px 4px;max-width:100%}" +
+      ".hc-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}" +
+      ".hc-iniciais{width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--fundo);border:1px solid var(--borda);font-size:11px;font-weight:700;color:var(--verde)}" +
+      ".hc-comentarios{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}" +
+      ".hc-comentario{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--borda);border-radius:12px;padding:10px 12px}" +
+      ".hc-comentario .hc-avatar,.hc-comentario .hc-iniciais{width:36px;height:36px}" +
+      ".hc-quem{font-weight:700;font-size:14px}" +
+      ".hc-detalhe{font-size:12px;color:var(--muted)}" +
+      ".hc-texto{white-space:pre-wrap;margin-top:2px}" +
+      ".hc-expandir{background:transparent;color:var(--verde);padding:8px 2px;font-weight:600}" +
+      ".hc-aviso-publico{border:1px solid var(--verde);border-radius:12px;padding:12px;margin-top:12px}" +
+      ".hc-igreja{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--borda)}" +
+      ".hc-igreja .hc-nome{flex:1 1 180px;min-width:0}" +
+      ".hc-form{display:grid;gap:12px;margin-top:12px}" +
+      ".hc-form .hc-tres{display:grid;grid-template-columns:1fr 76px 76px;gap:8px}" +
+      ".hc-form .hc-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
+      ".hc-alvo{font-family:var(--fonte-leitura,Georgia,serif);border:1px solid var(--borda);border-radius:12px;padding:10px 12px}" +
+      ".hc-fechar{background:transparent;color:var(--muted);padding:4px 8px;font-size:16px}";
+    document.head.appendChild(s);
+  }
+
+  // ---------- acesso ao Supabase ----------
+  function rest(metodo, caminho, corpo, opcoes) {
+    if (window.HagahSupabase && typeof window.HagahSupabase.rest === "function") {
+      return window.HagahSupabase.rest(metodo, caminho, corpo, opcoes);
+    }
+    return Promise.resolve({ ok: false, status: 0, dados: null, total: null });
+  }
+  function getLista(caminho) {
+    return rest("GET", caminho).then(function (r) {
+      return r.ok && Array.isArray(r.dados) ? r.dados : null;
+    });
+  }
+  function carregarLivros() {
+    if (!livrosCache) {
+      livrosCache = fetch("dados/livros.json")
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .catch(function () { return []; });
+    }
+    return livrosCache;
+  }
+
+  // ---------- contexto da tela ----------
+  function novoContexto(raiz, gen) {
+    var sessao = lerJSON("hagah_sessao", null);
+    if (!sessao || !sessao.id || !sessao.token) sessao = null;
+    return {
+      raiz: raiz,
+      vivo: function () { return gen === geracao; },
+      sessao: sessao,
+      logado: Boolean(sessao),
+      livros: [],
+      igrejas: null,          // null = ainda não buscou; [] = buscou, não há
+      igrejaPorId: {},
+      meuPerfil: null,
+      vinculos: {},           // igreja_id -> "membro" | "seguidor"
+      minhaIgrejaId: null,
+      papeis: [],
+      perfilGarantido: null,  // Promise, uma vez por tela
+      redesenharListas: null, // callback do cartão do dia (troca de igreja)
+      redesenharAvisos: null
+    };
+  }
+  function nomeIgreja(ctx, id) {
+    var i = id && ctx.igrejaPorId[id];
+    return i ? i.nome : "";
+  }
+  function atualizarMinhaIgreja(ctx) {
+    var membro = null;
+    Object.keys(ctx.vinculos).forEach(function (id) {
+      if (ctx.vinculos[id] === "membro") membro = id;
+    });
+    ctx.minhaIgrejaId = membro || (ctx.meuPerfil && ctx.meuPerfil.igreja_id) || null;
+  }
+  // A linha em perfis pode ainda não existir (conta nova): cria a própria
+  // antes de curtir/comentar/vincular, senão a chave estrangeira recusa.
+  function garantirPerfil(ctx) {
+    if (!ctx.logado) return Promise.resolve(false);
+    if (!ctx.perfilGarantido) {
+      ctx.perfilGarantido = rest("POST", "/rest/v1/perfis?on_conflict=id",
+        { id: ctx.sessao.id },
+        { prefer: "resolution=ignore-duplicates,return=minimal" })
+        .then(function (r) { return r.ok; });
+    }
+    return ctx.perfilGarantido;
+  }
+
+  // Pessoa pública: nome/cidade/igreja só aparecem se liberados no perfil.
+  function pessoa(ctx, perfilId, perfisPorId) {
+    var p = perfisPorId[perfilId] || null;
+    var nome = p && p.mostrar_nome ? String(p.nome || "") : "";
+    return {
+      id: perfilId,
+      nome: nome,
+      nomeOculto: Boolean(p && !p.mostrar_nome && p.nome),
+      cidade: p && p.mostrar_cidade ? String(p.cidade || "") : "",
+      igreja: p && p.mostrar_igreja ? nomeIgreja(ctx, p.igreja_id) : "",
+      foto: p ? httpUrl(p.foto_url) : null,
+      minhaIgreja: Boolean(ctx.minhaIgrejaId && p && p.igreja_id === ctx.minhaIgrejaId),
+      souEu: Boolean(ctx.logado && perfilId === ctx.sessao.id)
+    };
+  }
+  function nomeExibido(p) {
+    if (p.souEu) return p.nome ? p.nome + " (você)" : "Você";
+    if (p.nome) return p.nome;
+    return p.nomeOculto ? "Nome não liberado" : "Sem nome no perfil";
+  }
+  function detalheExibido(p) {
+    return [p.cidade, p.igreja].filter(Boolean).join(" · ");
+  }
+  function avatar(p) {
+    if (p.foto) {
+      var img = el("img", "hc-avatar");
+      img.src = p.foto;
+      img.alt = "";
+      return img;
+    }
+    var iniciais = p.nome.trim().split(/\s+/).slice(0, 2)
+      .map(function (parte) { return parte[0] || ""; }).join("").toUpperCase();
+    return el("span", "hc-iniciais", iniciais || "👤");
+  }
+
+  // ---------- versículo do dia ----------
+  function referenciaPT(ctx, ref) {
     var m = String(ref || "").match(/^([1-3]?[A-Z]{2,3})\.(\d+)\.(\d+)(?:-(\d+))?$/);
     if (!m) return String(ref || "");
-    var nome = (nomesLivros && nomesLivros[m[1]]) || m[1];
-    return nome + " " + m[2] + ":" + m[3] + (m[4] ? "-" + m[4] : "");
+    var livro = ctx.livros.filter(function (l) { return l.codigo === m[1]; })[0];
+    return (livro ? livro.nome : m[1]) + " " + m[2] + ":" + m[3] + (m[4] ? "-" + m[4] : "");
   }
-
-  // ---- Estado local (curtidas e comentários deste aparelho) ----
-  function lerLocal() {
-    try {
-      var bruto = JSON.parse(localStorage.getItem(CHAVE_LOCAL) || "{}");
-      return {
-        curtidas: bruto.curtidas || {},
-        comentarios: bruto.comentarios || {}
-      };
-    } catch (e) { return { curtidas: {}, comentarios: {} }; }
-  }
-  function gravarLocal(estado) {
-    try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(estado)); } catch (e) { /* sem espaço: segue */ }
-  }
-
-  // ---- Supabase REST (só com config injetada; anon key pública + RLS) ----
-  function configSupabase() {
-    var cfg = (window.HAGAH_CONFIG && window.HAGAH_CONFIG.supabase) || {};
-    var url = String(cfg.url || "").replace(/\/$/, "");
-    var anon = cfg.anonKey || "";
-    return url && anon ? { url: url, anon: anon } : null;
-  }
-  function rest(metodo, caminho, corpo) {
-    var cfg = configSupabase();
-    if (!cfg) return Promise.resolve(null);
-    var sessao = null;
-    try { sessao = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
-    return fetch(cfg.url + caminho, {
-      method: metodo,
-      headers: {
-        apikey: cfg.anon,
-        Authorization: "Bearer " + ((sessao && sessao.token) || cfg.anon),
-        "Content-Type": "application/json",
-        Prefer: "return=minimal"
-      },
-      body: corpo ? JSON.stringify(corpo) : undefined
-    }).then(function (r) {
-      if (!r.ok) return null;
-      return metodo === "GET" ? r.json().catch(function () { return null; }) : true;
-    }).catch(function () { return null; });
-  }
-
-  // Normaliza as formas que a Edge Function pode devolver.
   function normalizarVersiculo(dados) {
     if (!dados || typeof dados !== "object") return null;
-    var v = dados.versiculo || dados.verse || dados.data || dados;
-    if (Array.isArray(v)) v = v[0] || {};
-    var texto = v.texto || v.text || v.conteudo || null;
-    if (!texto) return null;
-    var ref = v.referencia || v.reference || v.ref || null;
-    if (!ref && v.livro) {
-      ref = v.livro + (v.capitulo ? " " + v.capitulo : "") +
-        (v.versiculo ? ":" + v.versiculo : "");
-    }
+    var texto = dados.texto || dados.text || "";
+    if (!String(texto).trim()) return null;
     return {
       texto: String(texto),
-      referencia: ref ? referenciaPT(ref) : "",
-      imagem: (v.imagem || v.image || v.imagem_url) || null,
-      data: v.data || dados.data || hoje()
+      referencia: dados.referencia || dados.reference || "",
+      traducao: dados.traducao || "NVI",
+      imagem: httpUrl(dados.imagem_url || dados.image_url || dados.imagem),
+      video: dados.video && httpUrl(dados.video.url)
+        ? { url: dados.video.url, titulo: dados.video.titulo || "Vídeo relacionado" }
+        : null,
+      data: /^\d{4}-\d{2}-\d{2}$/.test(dados.data || "") ? dados.data : hojeISO()
     };
   }
 
+  function cartaoVersiculo(ctx, secao) {
+    secao.innerHTML = "";
+    var cartao = el("div", "card");
+    cartao.appendChild(el("h2", null, "Versículo do dia"));
+    var corpo = el("div");
+    corpo.appendChild(el("p", "muted", "Carregando…"));
+    cartao.appendChild(corpo);
+    secao.appendChild(cartao);
+
+    var promessa = window.HagahSupabase && typeof window.HagahSupabase.versiculoDoDia === "function"
+      ? window.HagahSupabase.versiculoDoDia()
+      : Promise.resolve(null);
+    return Promise.resolve(promessa).catch(function () { return null; })
+      .then(function (dados) {
+        if (!ctx.vivo()) return;
+        var v = normalizarVersiculo(dados);
+        corpo.innerHTML = "";
+        if (!v) { corpo.appendChild(el("p", null, "Em breve.")); return; }
+        desenharVersiculo(ctx, corpo, v);
+      });
+  }
+
+  function desenharVersiculo(ctx, corpo, v) {
+    if (v.imagem) {
+      var img = el("img", "capa");
+      img.src = v.imagem;
+      img.alt = "";
+      corpo.appendChild(img);
+    }
+    corpo.appendChild(el("p", "hc-versiculo", v.texto));
+    var ref = referenciaPT(ctx, v.referencia);
+    corpo.appendChild(el("p", "muted", ref ? ref + " · " + v.traducao : v.traducao));
+    if (v.video) {
+      var linhaVideo = el("p");
+      var link = el("a", null, "▶ " + v.video.titulo + " (vídeo relacionado)");
+      link.href = v.video.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      linhaVideo.appendChild(link);
+      corpo.appendChild(linhaVideo);
+    }
+
+    var status = el("p", "muted", "");
+    status.setAttribute("role", "status");
+
+    var acoes = el("div", "hc-acoes");
+    var btnCurtir = botao("♡ Curtir", "secundario");
+    btnCurtir.setAttribute("aria-pressed", "false");
+    var btnComentar = botao("💬 Comentar", "secundario");
+    btnComentar.setAttribute("aria-expanded", "false");
+    var btnCompartilhar = botao("Compartilhar", "secundario");
+    acoes.appendChild(btnCurtir);
+    acoes.appendChild(btnComentar);
+    acoes.appendChild(btnCompartilhar);
+    corpo.appendChild(acoes);
+
+    var areaAviso = el("div");
+    corpo.appendChild(areaAviso);
+    var areaListas = el("div");
+    areaListas.appendChild(el("p", "muted", "Carregando…"));
+    corpo.appendChild(areaListas);
+
+    // Formulário de comentário: só aparece (e só abre o teclado) no toque.
+    var form = el("form", "hc-form");
+    form.hidden = true;
+    var campo = el("textarea");
+    campo.rows = 3;
+    campo.maxLength = 1000;
+    campo.placeholder = "O que este versículo falou comigo hoje…";
+    campo.setAttribute("aria-label", "Meu comentário público no versículo do dia");
+    form.appendChild(campo);
+    form.appendChild(el("p", "muted",
+      "Seu comentário aparece público na Comunidade. Nome, cidade e igreja " +
+      "só aparecem se você liberou no perfil."));
+    var linhaForm = el("div", "linha");
+    var btnPublicar = el("button", null, "Publicar comentário");
+    btnPublicar.type = "submit";
+    var btnCancelar = botao("Cancelar", "secundario", function () {
+      form.hidden = true;
+      btnComentar.setAttribute("aria-expanded", "false");
+    });
+    linhaForm.appendChild(btnPublicar);
+    linhaForm.appendChild(btnCancelar);
+    form.appendChild(linhaForm);
+    corpo.appendChild(form);
+    corpo.appendChild(status);
+
+    var estado = {
+      curtidas: [], comentarios: [], perfisPorId: {},
+      totalCurtidas: 0, totalComentarios: 0, curtido: false,
+      verTodasCurtidas: false, verTodosComentarios: false, carregou: false
+    };
+
+    function ordenar(itens) {
+      // Própria igreja (e o que a própria pessoa fez) primeiro.
+      return itens.slice().sort(function (a, b) {
+        var pa = (a.pessoa.minhaIgreja || a.pessoa.souEu) ? 0 : 1;
+        var pb = (b.pessoa.minhaIgreja || b.pessoa.souEu) ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return String(a.criado_em || "").localeCompare(String(b.criado_em || ""));
+      });
+    }
+    function visiveis(itens, verTodos) {
+      return verTodos ? itens
+        : itens.filter(function (i) { return i.pessoa.minhaIgreja || i.pessoa.souEu; });
+    }
+
+    function desenharListas() {
+      areaListas.innerHTML = "";
+      if (!estado.carregou) {
+        areaListas.appendChild(el("p", "muted", "Carregando…"));
+        return;
+      }
+      btnCurtir.textContent = (estado.curtido ? "♥ Curtido" : "♡ Curtir") +
+        (estado.totalCurtidas ? " (" + estado.totalCurtidas + ")" : "");
+      btnCurtir.setAttribute("aria-pressed", estado.curtido ? "true" : "false");
+      btnComentar.textContent = "💬 Comentar" +
+        (estado.totalComentarios ? " (" + estado.totalComentarios + ")" : "");
+
+      // Quem curtiu
+      if (estado.totalCurtidas > 0) {
+        var bloco = el("div");
+        var titulo = el("p", null,
+          estado.totalCurtidas === 1 ? "1 pessoa curtiu"
+            : estado.totalCurtidas + " pessoas curtiram");
+        if (ctx.minhaIgrejaId && !estado.verTodasCurtidas &&
+            visiveis(estado.curtidas, false).length) {
+          titulo.appendChild(el("span", "muted", " · da sua igreja primeiro"));
+        }
+        bloco.appendChild(titulo);
+        var lista = el("ul", "hc-pessoas");
+        visiveis(estado.curtidas, estado.verTodasCurtidas).forEach(function (c) {
+          var li = el("li", "hc-pessoa");
+          li.appendChild(avatar(c.pessoa));
+          var textos = el("span");
+          textos.appendChild(el("span", "hc-quem", nomeExibido(c.pessoa)));
+          var detalhe = detalheExibido(c.pessoa);
+          if (detalhe) textos.appendChild(el("span", "hc-detalhe", " · " + detalhe));
+          li.appendChild(textos);
+          lista.appendChild(li);
+        });
+        bloco.appendChild(lista);
+        var ocultas = estado.curtidas.length - visiveis(estado.curtidas, false).length;
+        if (!estado.verTodasCurtidas && ocultas > 0) {
+          bloco.appendChild(botao("Ver todos (" + estado.totalCurtidas + ")", "hc-expandir",
+            function () { estado.verTodasCurtidas = true; desenharListas(); }));
+        } else if (estado.verTodasCurtidas && ocultas > 0) {
+          bloco.appendChild(botao("Mostrar só a minha igreja", "hc-expandir",
+            function () { estado.verTodasCurtidas = false; desenharListas(); }));
+        }
+        areaListas.appendChild(bloco);
+      }
+
+      // Comentários públicos
+      if (estado.totalComentarios > 0) {
+        var blocoC = el("div");
+        var tituloC = el("p", null,
+          estado.totalComentarios === 1 ? "1 comentário"
+            : estado.totalComentarios + " comentários");
+        if (ctx.minhaIgrejaId && !estado.verTodosComentarios &&
+            visiveis(estado.comentarios, false).length) {
+          tituloC.appendChild(el("span", "muted", " · da sua igreja primeiro"));
+        }
+        blocoC.appendChild(tituloC);
+        var listaC = el("ul", "hc-comentarios");
+        visiveis(estado.comentarios, estado.verTodosComentarios).forEach(function (c) {
+          var li = el("li", "hc-comentario");
+          li.appendChild(avatar(c.pessoa));
+          var textos = el("span");
+          textos.style.flex = "1";
+          textos.style.minWidth = "0";
+          textos.appendChild(el("span", "hc-quem", nomeExibido(c.pessoa)));
+          var detalhe = detalheExibido(c.pessoa);
+          if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
+          textos.appendChild(el("div", "hc-texto", c.texto));
+          li.appendChild(textos);
+          if (c.pessoa.souEu) {
+            var apagar = botao("🗑", "hc-fechar", function () { apagarComentario(c.id); });
+            apagar.setAttribute("aria-label", "Apagar meu comentário");
+            li.appendChild(apagar);
+          }
+          listaC.appendChild(li);
+        });
+        blocoC.appendChild(listaC);
+        var ocultos = estado.comentarios.length - visiveis(estado.comentarios, false).length;
+        if (!estado.verTodosComentarios && ocultos > 0) {
+          blocoC.appendChild(botao(
+            "Ver todos os comentários (" + estado.totalComentarios + ")", "hc-expandir",
+            function () { estado.verTodosComentarios = true; desenharListas(); }));
+        } else if (estado.verTodosComentarios && ocultos > 0) {
+          blocoC.appendChild(botao("Mostrar só a minha igreja", "hc-expandir",
+            function () { estado.verTodosComentarios = false; desenharListas(); }));
+        }
+        areaListas.appendChild(blocoC);
+      }
+    }
+    ctx.redesenharListas = function () {
+      // Troca de igreja muda quem é "da minha igreja": recalcula e redesenha.
+      estado.curtidas.forEach(function (c) {
+        c.pessoa = pessoa(ctx, c.perfil_id, estado.perfisPorId);
+      });
+      estado.comentarios.forEach(function (c) {
+        c.pessoa = pessoa(ctx, c.perfil_id, estado.perfisPorId);
+      });
+      estado.curtidas = ordenar(estado.curtidas);
+      estado.comentarios = ordenar(estado.comentarios);
+      desenharListas();
+    };
+
+    function carregarListas() {
+      var data = encodeURIComponent(v.data);
+      return Promise.all([
+        rest("GET", "/rest/v1/curtidas_dia?select=perfil_id,criado_em&data=eq." + data +
+          "&order=criado_em.asc&limit=500", null, { prefer: "count=exact" }),
+        rest("GET", "/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em" +
+          "&removido=eq.false&data=eq." + data + "&order=criado_em.asc&limit=500",
+          null, { prefer: "count=exact" })
+      ]).then(function (respostas) {
+        var curtidas = respostas[0].ok && Array.isArray(respostas[0].dados)
+          ? respostas[0].dados : [];
+        var comentarios = respostas[1].ok && Array.isArray(respostas[1].dados)
+          ? respostas[1].dados : [];
+        var ids = {};
+        curtidas.concat(comentarios).forEach(function (i) { ids[i.perfil_id] = true; });
+        var listaIds = Object.keys(ids);
+        var buscaPerfis = listaIds.length
+          ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
+              "mostrar_nome,mostrar_cidade,mostrar_igreja&id=in.(" +
+              listaIds.map(encodeURIComponent).join(",") + ")")
+          : Promise.resolve([]);
+        return buscaPerfis.then(function (perfis) {
+          if (!ctx.vivo()) return;
+          estado.perfisPorId = {};
+          (perfis || []).forEach(function (p) { estado.perfisPorId[p.id] = p; });
+          estado.curtidas = ordenar(curtidas.map(function (c) {
+            return { perfil_id: c.perfil_id, criado_em: c.criado_em,
+              pessoa: pessoa(ctx, c.perfil_id, estado.perfisPorId) };
+          }));
+          estado.comentarios = ordenar(comentarios.map(function (c) {
+            return { id: c.id, perfil_id: c.perfil_id, texto: c.texto,
+              criado_em: c.criado_em,
+              pessoa: pessoa(ctx, c.perfil_id, estado.perfisPorId) };
+          }));
+          estado.totalCurtidas = respostas[0].total != null
+            ? respostas[0].total : curtidas.length;
+          estado.totalComentarios = respostas[1].total != null
+            ? respostas[1].total : comentarios.length;
+          estado.curtido = Boolean(ctx.logado && curtidas.some(function (c) {
+            return c.perfil_id === ctx.sessao.id;
+          }));
+          estado.carregou = true;
+          desenharListas();
+        });
+      });
+    }
+
+    // Aviso prévio da primeira interação (igual ao Space).
+    function chaveConsentimento() {
+      return "hagah_comunidade_publico_" + (ctx.sessao ? ctx.sessao.id : "");
+    }
+    function consentiu() {
+      return lerJSON(chaveConsentimento(), null) === true;
+    }
+    function pedirConsentimento(acao) {
+      areaAviso.innerHTML = "";
+      var caixa = el("div", "hc-aviso-publico");
+      caixa.setAttribute("role", "alertdialog");
+      caixa.setAttribute("aria-label", "Aviso: curtidas e comentários são públicos");
+      caixa.appendChild(el("strong", null, "Curtidas e comentários são públicos"));
+      var texto = "Aqui na Comunidade, todo mundo vê quem curtiu e comentou — " +
+        "primeiro quem é da sua igreja. Seu nome, cidade e igreja só aparecem " +
+        "se você liberou no perfil.";
+      if (!ctx.minhaIgrejaId) texto += " Você ainda não escolheu sua igreja abaixo.";
+      caixa.appendChild(el("p", "muted", texto));
+      var linha = el("div", "linha");
+      linha.appendChild(botao("Entendi, pode publicar", null, function () {
+        gravarJSON(chaveConsentimento(), true);
+        areaAviso.innerHTML = "";
+        acao();
+      }));
+      linha.appendChild(botao("Agora não", "secundario", function () {
+        areaAviso.innerHTML = "";
+      }));
+      caixa.appendChild(linha);
+      areaAviso.appendChild(caixa);
+    }
+    function semLogin() {
+      status.textContent = "Entre no Perfil para curtir e comentar.";
+    }
+
+    function alternarCurtida() {
+      btnCurtir.disabled = true;
+      garantirPerfil(ctx).then(function () {
+        if (estado.curtido) {
+          return rest("DELETE", "/rest/v1/curtidas_dia?perfil_id=eq." +
+            encodeURIComponent(ctx.sessao.id) + "&data=eq." + encodeURIComponent(v.data));
+        }
+        return rest("POST", "/rest/v1/curtidas_dia",
+          { perfil_id: ctx.sessao.id, data: v.data });
+      }).then(function (r) {
+        btnCurtir.disabled = false;
+        if (!ctx.vivo()) return;
+        // 409 = já tinha curtido (outro aparelho): vale como curtido.
+        if (!r.ok && r.status !== 409) {
+          status.textContent = r.status === 401
+            ? "Entre de novo no Perfil para curtir."
+            : "Não consegui guardar a curtida agora.";
+          return;
+        }
+        status.textContent = "";
+        carregarListas();
+      });
+    }
+    btnCurtir.addEventListener("click", function () {
+      if (!ctx.logado) { semLogin(); return; }
+      if (!estado.curtido && !consentiu()) { pedirConsentimento(alternarCurtida); return; }
+      alternarCurtida();
+    });
+
+    function abrirComentario() {
+      form.hidden = !form.hidden;
+      btnComentar.setAttribute("aria-expanded", form.hidden ? "false" : "true");
+      if (!form.hidden && campo.focus) campo.focus();
+    }
+    btnComentar.addEventListener("click", function () {
+      if (!ctx.logado) { semLogin(); return; }
+      if (form.hidden && !consentiu()) { pedirConsentimento(abrirComentario); return; }
+      abrirComentario();
+    });
+    form.addEventListener("submit", function (evento) {
+      if (evento && evento.preventDefault) evento.preventDefault();
+      var texto = campo.value.trim();
+      if (!texto) { status.textContent = "Escreva o comentário antes de guardar."; return; }
+      btnPublicar.disabled = true;
+      garantirPerfil(ctx).then(function () {
+        return rest("POST", "/rest/v1/comentarios_dia",
+          { perfil_id: ctx.sessao.id, data: v.data, texto: texto });
+      }).then(function (r) {
+        btnPublicar.disabled = false;
+        if (!ctx.vivo()) return;
+        if (!r.ok) {
+          status.textContent = r.status === 401
+            ? "Entre de novo no Perfil para comentar."
+            : "Não consegui guardar o comentário agora.";
+          return;
+        }
+        campo.value = "";
+        form.hidden = true;
+        btnComentar.setAttribute("aria-expanded", "false");
+        status.textContent = "";
+        carregarListas();
+      });
+    });
+    function apagarComentario(id) {
+      rest("DELETE", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(id))
+        .then(function (r) {
+          if (!ctx.vivo()) return;
+          if (!r.ok) { status.textContent = "Não consegui apagar o comentário agora."; return; }
+          status.textContent = "";
+          carregarListas();
+        });
+    }
+
+    btnCompartilhar.addEventListener("click", function () {
+      if (window.HagahCompartilhar && HagahCompartilhar.versiculo) {
+        HagahCompartilhar.versiculo(v.texto, ref || "");
+        return;
+      }
+      var texto = ref ? "“" + v.texto + "”\n" + ref : v.texto;
+      if (navigator.share) {
+        navigator.share({ title: "Versículo do dia — Bíblia Hagah", text: texto })
+          .catch(function () { /* cancelou */ });
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(function () {
+          status.textContent = "Versículo copiado para compartilhar.";
+        }).catch(function () {
+          status.textContent = "Não consegui compartilhar neste aparelho.";
+        });
+      } else {
+        status.textContent = "Não consegui compartilhar neste aparelho.";
+      }
+    });
+
+    carregarListas();
+  }
+
+  // ---------- avisos ----------
+  function rotuloAudiencia(audiencia) {
+    if (audiencia === "membros") return "Só membros";
+    if (audiencia === "membros_seguidores") return "Membros e seguidores";
+    return "Para todos";
+  }
+  function audienciaAlcanca(ctx, aviso) {
+    if (aviso.audiencia === "todos" || aviso.audiencia === "geral" || !aviso.igreja_id) {
+      return true;
+    }
+    var tipo = ctx.vinculos[aviso.igreja_id];
+    if (aviso.audiencia === "membros") return tipo === "membro";
+    if (aviso.audiencia === "membros_seguidores") {
+      return tipo === "membro" || tipo === "seguidor";
+    }
+    return false;
+  }
+  function secaoAvisos(ctx, secao) {
+    function desenhar(avisos, autoresPorId) {
+      secao.innerHTML = "";
+      var fechados = lerJSON("hagah_avisos_fechados", []);
+      var hoje = hojeISO();
+      var vigentes = (avisos || []).filter(function (a) {
+        return !a.pausado &&
+          (!a.valido_de || a.valido_de <= hoje) &&
+          (!a.valido_ate || a.valido_ate >= hoje) &&
+          fechados.indexOf(a.id) < 0 &&
+          audienciaAlcanca(ctx, a);
+      });
+      // Sem aviso vigente a seção some (igual ao Início do Space).
+      vigentes.forEach(function (a) {
+        var cartao = el("div", "card");
+        var topo = el("div", "linha");
+        var rotulo = (a.convite ? "✉️ Convite" : "📣 Aviso") +
+          (nomeIgreja(ctx, a.igreja_id) ? " · " + nomeIgreja(ctx, a.igreja_id) : "");
+        var rotuloEl = el("strong", null, rotulo);
+        rotuloEl.style.flex = "1";
+        topo.appendChild(rotuloEl);
+        var fechar = botao("×", "hc-fechar", function () {
+          var lista = lerJSON("hagah_avisos_fechados", []);
+          if (lista.indexOf(a.id) < 0) lista.push(a.id);
+          gravarJSON("hagah_avisos_fechados", lista.slice(-200));
+          desenhar(avisos, autoresPorId);
+        });
+        fechar.setAttribute("aria-label", "Fechar aviso " + a.titulo);
+        topo.appendChild(fechar);
+        cartao.appendChild(topo);
+        cartao.appendChild(el("h3", null, a.titulo));
+        var texto = el("p", "hc-texto", a.texto);
+        cartao.appendChild(texto);
+        var autor = autoresPorId[a.autor_id];
+        var meta = [
+          autor && autor.mostrar_nome ? autor.nome : "",
+          rotuloAudiencia(a.audiencia),
+          a.valido_ate ? "vale até " + dataCurta(a.valido_ate) : ""
+        ].filter(Boolean).join(" · ");
+        cartao.appendChild(el("p", "muted", meta));
+        secao.appendChild(cartao);
+      });
+    }
+    ctx.redesenharAvisos = function () {
+      if (ctx.avisosCache) desenhar(ctx.avisosCache, ctx.autoresCache || {});
+    };
+    var promessa = window.HagahSupabase && typeof window.HagahSupabase.avisos === "function"
+      ? window.HagahSupabase.avisos()
+      : getLista("/rest/v1/avisos?select=id,titulo,texto,convite,valido_de,valido_ate," +
+          "igreja_id,audiencia,autor_id,criado_em&pausado=eq.false" +
+          "&order=criado_em.desc&limit=50");
+    return Promise.resolve(promessa).catch(function () { return null; })
+      .then(function (avisos) {
+        if (!Array.isArray(avisos) || !avisos.length) return null;
+        var ids = {};
+        avisos.forEach(function (a) { if (a.autor_id) ids[a.autor_id] = true; });
+        var listaIds = Object.keys(ids);
+        if (!listaIds.length) return { avisos: avisos, autores: {} };
+        return getLista("/rest/v1/perfis?select=id,nome,mostrar_nome&id=in.(" +
+          listaIds.map(encodeURIComponent).join(",") + ")")
+          .then(function (perfis) {
+            var autores = {};
+            (perfis || []).forEach(function (p) { autores[p.id] = p; });
+            return { avisos: avisos, autores: autores };
+          });
+      })
+      .then(function (resultado) {
+        if (!ctx.vivo() || !resultado) return;
+        ctx.avisosCache = resultado.avisos;
+        ctx.autoresCache = resultado.autores;
+        desenhar(resultado.avisos, resultado.autores);
+      });
+  }
+
+  // ---------- igrejas por cidade ----------
+  function secaoIgrejas(ctx, secao) {
+    secao.innerHTML = "";
+    var cartao = el("div", "card");
+    cartao.appendChild(el("h2", null, "Igrejas"));
+    var corpo = el("div");
+    corpo.appendChild(el("p", "muted", "Carregando…"));
+    cartao.appendChild(corpo);
+    secao.appendChild(cartao);
+
+    function desenhar(mensagem) {
+      corpo.innerHTML = "";
+      if (ctx.igrejas === null) {
+        corpo.appendChild(el("p", "muted", "Carregando…"));
+        return;
+      }
+      if (!ctx.igrejas.length) {
+        corpo.appendChild(el("p", null, "Em breve."));
+        return;
+      }
+      if (!ctx.logado) {
+        corpo.appendChild(el("p", "muted",
+          "Entre no Perfil para escolher sua igreja e seguir outras congregações."));
+      } else if (ctx.minhaIgrejaId) {
+        corpo.appendChild(el("p", "muted",
+          "Sua igreja: " + (nomeIgreja(ctx, ctx.minhaIgrejaId) || "") +
+          ". Você também pode seguir outras congregações por afinidade."));
+      } else {
+        corpo.appendChild(el("p", "muted",
+          "Escolha sua igreja e, se quiser, siga outras congregações por afinidade."));
+      }
+
+      var busca = el("input");
+      busca.type = "search";
+      busca.placeholder = "Sua cidade";
+      busca.setAttribute("aria-label", "Buscar igreja pela cidade");
+      var cidades = {};
+      ctx.igrejas.forEach(function (i) { if (i.cidade) cidades[i.cidade] = true; });
+      var listaCidades = el("datalist");
+      listaCidades.id = "hc-cidades";
+      Object.keys(cidades).sort().forEach(function (cidade) {
+        var opcao = el("option");
+        opcao.value = cidade;
+        listaCidades.appendChild(opcao);
+      });
+      busca.setAttribute("list", "hc-cidades");
+      corpo.appendChild(busca);
+      corpo.appendChild(listaCidades);
+
+      var status = el("p", "muted", mensagem || "");
+      status.setAttribute("role", "status");
+      var lista = el("div");
+      corpo.appendChild(lista);
+      corpo.appendChild(status);
+
+      function ordem(i) {
+        if (ctx.vinculos[i.id] === "membro" || i.id === ctx.minhaIgrejaId) return 0;
+        if (ctx.vinculos[i.id] === "seguidor") return 1;
+        return 2;
+      }
+      function desenharLista() {
+        lista.innerHTML = "";
+        var q = semAcento(busca.value.trim());
+        var filtradas = ctx.igrejas.filter(function (i) {
+          return !q || semAcento(i.cidade).indexOf(q) >= 0 ||
+            semAcento(i.estado).indexOf(q) >= 0;
+        }).slice().sort(function (a, b) { return ordem(a) - ordem(b); });
+        if (!filtradas.length) {
+          lista.appendChild(el("p", null, "Nenhuma igreja nessa cidade ainda."));
+          return;
+        }
+        filtradas.forEach(function (igreja) {
+          var linha = el("div", "hc-igreja");
+          var textos = el("span", "hc-nome");
+          textos.appendChild(el("strong", null, igreja.nome || ""));
+          var meta = [
+            [igreja.cidade, igreja.estado].filter(Boolean).join("/"),
+            igreja.denominacao, igreja.endereco
+          ].filter(Boolean).join(" · ");
+          if (meta) textos.appendChild(el("div", "muted", meta));
+          linha.appendChild(textos);
+
+          var tipo = ctx.vinculos[igreja.id] ||
+            (igreja.id === ctx.minhaIgrejaId ? "membro" : null);
+          if (tipo === "membro") linha.appendChild(el("span", "selo", "Minha igreja"));
+          else if (tipo === "seguidor") linha.appendChild(el("span", "selo", "Seguindo"));
+
+          if (ctx.logado) {
+            if (tipo !== "membro") {
+              linha.appendChild(botao("É minha igreja", "secundario", function () {
+                escolherMinhaIgreja(ctx, igreja, status, desenhar);
+              }));
+            }
+            if (tipo === "seguidor") {
+              linha.appendChild(botao("Deixar de seguir", "secundario", function () {
+                removerVinculo(ctx, igreja, status, desenhar,
+                  "Você deixou de seguir " + igreja.nome + ".");
+              }));
+            } else if (tipo === "membro") {
+              linha.appendChild(botao("Não é mais minha igreja", "secundario", function () {
+                removerVinculo(ctx, igreja, status, desenhar,
+                  igreja.nome + " não é mais sua igreja.");
+              }));
+            } else {
+              linha.appendChild(botao("Seguir", null, function () {
+                seguirIgreja(ctx, igreja, status, desenhar);
+              }));
+            }
+          }
+          lista.appendChild(linha);
+        });
+      }
+      busca.addEventListener("input", desenharLista);
+      desenharLista();
+    }
+    desenhar();
+    return desenhar;
+  }
+
+  function depoisDeVinculo(ctx, redesenhar, mensagem) {
+    atualizarMinhaIgreja(ctx);
+    redesenhar(mensagem);
+    if (ctx.redesenharListas) ctx.redesenharListas();
+    if (ctx.redesenharAvisos) ctx.redesenharAvisos();
+  }
+  function upsertVinculo(ctx, igrejaId, tipo) {
+    return garantirPerfil(ctx).then(function () {
+      return rest("POST",
+        "/rest/v1/vinculos_igreja?on_conflict=perfil_id,igreja_id",
+        { perfil_id: ctx.sessao.id, igreja_id: igrejaId, tipo: tipo },
+        { prefer: "resolution=merge-duplicates,return=minimal" });
+    });
+  }
+  function seguirIgreja(ctx, igreja, status, redesenhar) {
+    upsertVinculo(ctx, igreja.id, "seguidor").then(function (r) {
+      if (!ctx.vivo()) return;
+      if (!r.ok) { status.textContent = "Não consegui seguir agora. Tente de novo."; return; }
+      ctx.vinculos[igreja.id] = "seguidor";
+      depoisDeVinculo(ctx, redesenhar,
+        "Agora você segue " + igreja.nome + ". Os avisos dela aparecem aqui.");
+    });
+  }
+  function escolherMinhaIgreja(ctx, igreja, status, redesenhar) {
+    var anterior = null;
+    Object.keys(ctx.vinculos).forEach(function (id) {
+      if (ctx.vinculos[id] === "membro" && id !== igreja.id) anterior = id;
+    });
+    // A igreja anterior vira seguida (não some dos avisos dela).
+    var passo = anterior
+      ? rest("PATCH", "/rest/v1/vinculos_igreja?perfil_id=eq." +
+          encodeURIComponent(ctx.sessao.id) + "&igreja_id=eq." +
+          encodeURIComponent(anterior), { tipo: "seguidor" })
+      : Promise.resolve({ ok: true });
+    passo.then(function () {
+      return upsertVinculo(ctx, igreja.id, "membro");
+    }).then(function (r) {
+      if (!r.ok) throw new Error("vinculo");
+      return rest("PATCH", "/rest/v1/perfis?id=eq." +
+        encodeURIComponent(ctx.sessao.id), { igreja_id: igreja.id });
+    }).then(function (r) {
+      if (!ctx.vivo()) return;
+      if (!r.ok) { status.textContent = "Não consegui guardar agora. Tente de novo."; return; }
+      if (anterior) ctx.vinculos[anterior] = "seguidor";
+      ctx.vinculos[igreja.id] = "membro";
+      if (ctx.meuPerfil) ctx.meuPerfil.igreja_id = igreja.id;
+      depoisDeVinculo(ctx, redesenhar, igreja.nome + " agora é sua igreja.");
+    }).catch(function () {
+      if (ctx.vivo()) status.textContent = "Não consegui guardar agora. Tente de novo.";
+    });
+  }
+  function removerVinculo(ctx, igreja, status, redesenhar, mensagem) {
+    rest("DELETE", "/rest/v1/vinculos_igreja?perfil_id=eq." +
+      encodeURIComponent(ctx.sessao.id) + "&igreja_id=eq." +
+      encodeURIComponent(igreja.id))
+      .then(function (r) {
+        if (!r.ok) throw new Error("vinculo");
+        if (ctx.meuPerfil && ctx.meuPerfil.igreja_id === igreja.id) {
+          return rest("PATCH", "/rest/v1/perfis?id=eq." +
+            encodeURIComponent(ctx.sessao.id), { igreja_id: null });
+        }
+        return { ok: true };
+      })
+      .then(function (r) {
+        if (!ctx.vivo()) return;
+        if (!r.ok) { status.textContent = "Não consegui guardar agora. Tente de novo."; return; }
+        delete ctx.vinculos[igreja.id];
+        if (ctx.meuPerfil && ctx.meuPerfil.igreja_id === igreja.id) {
+          ctx.meuPerfil.igreja_id = null;
+        }
+        depoisDeVinculo(ctx, redesenhar, mensagem);
+      })
+      .catch(function () {
+        if (ctx.vivo()) status.textContent = "Não consegui guardar agora. Tente de novo.";
+      });
+  }
+
+  // ---------- enviar devocional (pastor/equipe/admin) ----------
+  function destinosDevocional(ctx) {
+    // Respeita o RLS de devocionais: pastor só a igreja dele; geral só
+    // admin ou equipe com pode_gerenciar.
+    var destinos = [];
+    var vistos = {};
+    ctx.papeis.forEach(function (p) {
+      if (p.papel === "pastor" && p.igreja_id && !vistos[p.igreja_id]) {
+        vistos[p.igreja_id] = true;
+        destinos.push({ igrejaId: p.igreja_id,
+          rotulo: nomeIgreja(ctx, p.igreja_id) || "Minha congregação" });
+      }
+    });
+    var podeGeral = ctx.papeis.some(function (p) {
+      return p.papel === "admin" || (p.papel === "equipe" && p.pode_gerenciar);
+    });
+    if (podeGeral) destinos.push({ igrejaId: null, rotulo: "Geral — todas as igrejas" });
+    return destinos;
+  }
+  function youtubeValido(url) {
+    return /^https?:\/\/(www\.)?(youtube\.com\/(watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/.test(url);
+  }
+  function rotuloStatusEnvio(status) {
+    if (status === "aprovado") return "Aprovado";
+    if (status === "recusado") return "Recusado";
+    if (status === "pausado") return "Pausado";
+    return "Aguardando aprovação";
+  }
+
+  function secaoDevocional(ctx, secao) {
+    secao.innerHTML = "";
+    if (!ctx.logado) return;
+    var destinos = destinosDevocional(ctx);
+    if (!destinos.length) return; // sem papel: a área não aparece
+
+    var cartao = el("div", "card");
+    cartao.appendChild(el("h2", null, "Enviar devocional"));
+    cartao.appendChild(el("p", "muted",
+      "Escolha o versículo alvo e escreva o texto. O envio entra pendente e, " +
+      "aprovado, aparece no Início na janela de datas."));
+
+    var form = el("form", "hc-form");
+
+    // Versículo alvo: livro / capítulo / versículo, com o texto BLIVRE.
+    var tres = el("div", "hc-tres");
+    var selLivro = el("select");
+    selLivro.setAttribute("aria-label", "Livro do versículo alvo");
+    ctx.livros.forEach(function (l) {
+      var opcao = el("option", null, l.nome);
+      opcao.value = l.codigo;
+      selLivro.appendChild(opcao);
+    });
+    selLivro.value = ctx.livros.some(function (l) { return l.codigo === "JHN"; })
+      ? "JHN" : (ctx.livros[0] && ctx.livros[0].codigo) || "";
+    var selCapitulo = el("select");
+    selCapitulo.setAttribute("aria-label", "Capítulo do versículo alvo");
+    var selVersiculo = el("select");
+    selVersiculo.setAttribute("aria-label", "Versículo alvo");
+    tres.appendChild(selLivro);
+    tres.appendChild(selCapitulo);
+    tres.appendChild(selVersiculo);
+    form.appendChild(el("strong", null, "Versículo alvo"));
+    form.appendChild(tres);
+    var alvo = el("div", "hc-alvo", "Abrindo o capítulo…");
+    form.appendChild(alvo);
+
+    var capituloAtual = null; // {versos:[...]}
+    function preencherCapitulos() {
+      var livro = ctx.livros.filter(function (l) { return l.codigo === selLivro.value; })[0];
+      var total = livro ? livro.capitulos : 1;
+      selCapitulo.innerHTML = "";
+      for (var i = 1; i <= total; i++) {
+        var opcao = el("option", null, String(i));
+        opcao.value = String(i);
+        selCapitulo.appendChild(opcao);
+      }
+    }
+    function carregarCapitulo() {
+      var codigo = selLivro.value;
+      var capitulo = Number(selCapitulo.value || 1);
+      alvo.textContent = "Abrindo o capítulo…";
+      return fetch("dados/blivre/" + codigo + ".json")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (dados) {
+          if (!ctx.vivo() || selLivro.value !== codigo ||
+              Number(selCapitulo.value) !== capitulo) return;
+          var versos = dados && dados.capitulos && dados.capitulos[capitulo - 1];
+          capituloAtual = versos ? { versos: versos } : null;
+          selVersiculo.innerHTML = "";
+          (versos || []).forEach(function (_v, i) {
+            var opcao = el("option", null, String(i + 1));
+            opcao.value = String(i + 1);
+            selVersiculo.appendChild(opcao);
+          });
+          mostrarAlvo();
+        });
+    }
+    function mostrarAlvo() {
+      var versiculo = Number(selVersiculo.value || 0);
+      var texto = capituloAtual && capituloAtual.versos[versiculo - 1];
+      if (!texto) { alvo.textContent = "Escolha o versículo alvo."; return; }
+      var livro = ctx.livros.filter(function (l) { return l.codigo === selLivro.value; })[0];
+      alvo.textContent = "“" + texto + "” — " + (livro ? livro.nome : selLivro.value) +
+        " " + selCapitulo.value + ":" + versiculo + " · BLIVRE";
+    }
+    selLivro.addEventListener("change", function () {
+      preencherCapitulos();
+      carregarCapitulo();
+    });
+    selCapitulo.addEventListener("change", carregarCapitulo);
+    selVersiculo.addEventListener("change", mostrarAlvo);
+    preencherCapitulos();
+    selCapitulo.value = selLivro.value === "JHN" ? "3" : "1";
+    // Versículo 16 de João 3 como ponto de partida, igual ao Space.
+    carregarCapitulo().then(function () {
+      if (ctx.vivo() && capituloAtual && selLivro.value === "JHN" &&
+          selCapitulo.value === "3" && capituloAtual.versos.length >= 16) {
+        selVersiculo.value = "16";
+        mostrarAlvo();
+      }
+    });
+
+    function campo(rotulo, elemento) {
+      var label = el("label", null, rotulo);
+      label.appendChild(elemento);
+      return label;
+    }
+    var titulo = el("input");
+    titulo.placeholder = "Ex.: Até aqui o Senhor ajudou";
+    form.appendChild(campo("Título", titulo));
+    var texto = el("textarea");
+    texto.rows = 8;
+    texto.placeholder = "Escreva aqui o devocional sobre o versículo alvo…";
+    form.appendChild(campo("Texto do devocional", texto));
+    var youtube = el("input");
+    youtube.type = "url";
+    youtube.placeholder = "Cole o link do vídeo";
+    form.appendChild(campo("Vídeo do YouTube (opcional)", youtube));
+    var autor = el("input");
+    autor.placeholder = "Nome de quem escreveu";
+    autor.value = (ctx.meuPerfil && ctx.meuPerfil.nome) || "";
+    form.appendChild(campo("Autor", autor));
+
+    // Destino + audiência
+    var selDestino = el("select");
+    selDestino.setAttribute("aria-label", "Para quem vai o devocional");
+    destinos.forEach(function (d, i) {
+      var opcao = el("option", null, d.rotulo);
+      opcao.value = String(i);
+      selDestino.appendChild(opcao);
+    });
+    if (destinos.length > 1) form.appendChild(campo("Para quem", selDestino));
+    else form.appendChild(el("p", "muted", "Para quem: " + destinos[0].rotulo));
+
+    var selAudiencia = el("select");
+    selAudiencia.setAttribute("aria-label", "Audiência do devocional");
+    [["membros", "Só membros da igreja"],
+     ["membros_seguidores", "Membros e quem segue a igreja"],
+     ["todos", "Todos"]].forEach(function (par) {
+      var opcao = el("option", null, par[1]);
+      opcao.value = par[0];
+      selAudiencia.appendChild(opcao);
+    });
+    selAudiencia.value = "membros_seguidores";
+    var linhaAudiencia = campo("Quem recebe", selAudiencia);
+    form.appendChild(linhaAudiencia);
+    function ajustarAudiencia() {
+      var destino = destinos[Number(selDestino.value || 0)];
+      linhaAudiencia.hidden = !destino.igrejaId; // geral já é para todas
+    }
+    selDestino.addEventListener("change", ajustarAudiencia);
+    ajustarAudiencia();
+
+    var dois = el("div", "hc-dois");
+    var de = el("input");
+    de.type = "date";
+    de.value = hojeISO();
+    var ate = el("input");
+    ate.type = "date";
+    ate.value = hojeISO();
+    dois.appendChild(campo("Aparece de", de));
+    dois.appendChild(campo("Até", ate));
+    form.appendChild(dois);
+
+    var status = el("p", "muted", "");
+    status.setAttribute("role", "status");
+    var btnEnviar = el("button", null, "Enviar para aprovação");
+    btnEnviar.type = "submit";
+    form.appendChild(btnEnviar);
+    form.appendChild(status);
+    cartao.appendChild(form);
+
+    var meusEnvios = el("div");
+    cartao.appendChild(meusEnvios);
+    function desenharEnvios() {
+      getLista("/rest/v1/devocionais?select=id,titulo,status,igreja_id,audiencia," +
+        "livro,capitulo,versiculo,valido_de,valido_ate&autor_id=eq." +
+        encodeURIComponent(ctx.sessao.id) + "&order=criado_em.desc&limit=20")
+        .then(function (envios) {
+          if (!ctx.vivo()) return;
+          meusEnvios.innerHTML = "";
+          if (!envios || !envios.length) return;
+          meusEnvios.appendChild(el("h3", null, "Meus envios"));
+          envios.forEach(function (envio) {
+            var linha = el("div", "hc-igreja");
+            var textos = el("span", "hc-nome");
+            textos.appendChild(el("strong", null, envio.titulo || ""));
+            var livro = ctx.livros.filter(function (l) {
+              return l.codigo === envio.livro;
+            })[0];
+            var meta = [
+              rotuloStatusEnvio(envio.status),
+              envio.igreja_id ? nomeIgreja(ctx, envio.igreja_id) : "Geral",
+              (livro ? livro.nome : envio.livro) + " " + envio.capitulo + ":" + envio.versiculo,
+              dataCurta(envio.valido_de) + " a " + dataCurta(envio.valido_ate)
+            ].filter(Boolean).join(" · ");
+            textos.appendChild(el("div", "muted", meta));
+            linha.appendChild(textos);
+            var apagar = botao("Apagar", "secundario", function () {
+              rest("DELETE", "/rest/v1/devocionais?id=eq." + encodeURIComponent(envio.id))
+                .then(function (r) {
+                  if (!ctx.vivo()) return;
+                  if (!r.ok) { status.textContent = "Não consegui apagar agora."; return; }
+                  desenharEnvios();
+                });
+            });
+            apagar.setAttribute("aria-label", "Apagar meu envio: " + (envio.titulo || ""));
+            linha.appendChild(apagar);
+            meusEnvios.appendChild(linha);
+          });
+        });
+    }
+    desenharEnvios();
+
+    form.addEventListener("submit", function (evento) {
+      if (evento && evento.preventDefault) evento.preventDefault();
+      var destino = destinos[Number(selDestino.value || 0)];
+      var versiculo = Number(selVersiculo.value || 0);
+      var erro = null;
+      if (!capituloAtual || !capituloAtual.versos[versiculo - 1]) {
+        erro = "Escolha o versículo alvo e confira se o texto dele apareceu.";
+      } else if (!titulo.value.trim()) erro = "Dê um título ao devocional.";
+      else if (!texto.value.trim()) erro = "Escreva o texto do devocional.";
+      else if (!autor.value.trim()) erro = "Informe o nome de quem escreveu.";
+      else if (!de.value || !ate.value) erro = "Escolha a janela de datas (de/até).";
+      else if (ate.value < de.value) {
+        erro = "A data final precisa ser igual ou depois da data inicial.";
+      } else if (youtube.value.trim() && !youtubeValido(youtube.value.trim())) {
+        erro = "Confira o link do YouTube: ele precisa ser de um vídeo do YouTube.";
+      }
+      if (erro) { status.textContent = erro; return; }
+      btnEnviar.disabled = true;
+      garantirPerfil(ctx).then(function () {
+        return rest("POST", "/rest/v1/devocionais", {
+          autor_id: ctx.sessao.id,
+          autor_nome: autor.value.trim(),
+          igreja_id: destino.igrejaId,
+          audiencia: destino.igrejaId ? selAudiencia.value : "geral",
+          titulo: titulo.value.trim(),
+          texto: texto.value.trim(),
+          video_youtube: youtube.value.trim() || null,
+          livro: selLivro.value,
+          capitulo: Number(selCapitulo.value),
+          versiculo: versiculo,
+          valido_de: de.value,
+          valido_ate: ate.value,
+          status: "pendente"
+        });
+      }).then(function (r) {
+        btnEnviar.disabled = false;
+        if (!ctx.vivo()) return;
+        if (!r.ok) {
+          status.textContent = r.status === 401
+            ? "Entre de novo no Perfil para enviar."
+            : "Não consegui enviar. Tente de novo.";
+          return;
+        }
+        titulo.value = "";
+        texto.value = "";
+        youtube.value = "";
+        status.textContent = "Devocional enviado. Ele fica aguardando aprovação e, " +
+          "aprovado, aparece no Início na janela de datas.";
+        desenharEnvios();
+      });
+    });
+
+    secao.appendChild(cartao);
+  }
+
+  // ---------- montagem ----------
   function HagahComunidade(raiz) {
     if (!raiz) return;
     estilos();
-    if (!nomesLivros) {
-      fetch("dados/livros.json").then(function (r) { return r.json(); })
-        .then(function (livros) {
-          nomesLivros = {};
-          livros.forEach(function (l) { nomesLivros[l.codigo] = l.nome; });
-        }).catch(function () { nomesLivros = {}; });
-    }
+    var gen = ++geracao;
+    var ctx = novoContexto(raiz, gen);
     raiz.innerHTML = "";
-    var estado = lerLocal();
+    var secaoVersiculo = el("div");
+    var secaoAvisosEl = el("div");
+    var secaoIgrejasEl = el("div");
+    var secaoDevocionalEl = el("div");
+    raiz.appendChild(secaoVersiculo);
+    raiz.appendChild(secaoAvisosEl);
+    raiz.appendChild(secaoIgrejasEl);
+    raiz.appendChild(secaoDevocionalEl);
 
-    // ---------- Versículo do dia ----------
-    var cartao = el("div", "hc-cartao");
-    cartao.appendChild(el("h3", null, "Versículo do dia"));
-    var corpoVersiculo = el("div");
-    corpoVersiculo.appendChild(el("p", "hc-meta", "Carregando…"));
-    cartao.appendChild(corpoVersiculo);
-    raiz.appendChild(cartao);
+    var redesenharIgrejas = secaoIgrejas(ctx, secaoIgrejasEl);
 
-    function desenharVersiculo(v) {
-      corpoVersiculo.innerHTML = "";
-      if (!v) { corpoVersiculo.appendChild(el("p", null, "Em breve.")); return; }
-      var chave = (v.data || hoje()) + "|" + (v.referencia || v.texto.slice(0, 60));
-
-      if (v.imagem && /^https?:\/\//.test(String(v.imagem))) {
-        var img = document.createElement("img");
-        img.src = String(v.imagem); img.alt = "";
-        img.style.cssText = "width:100%;border-radius:12px;margin-bottom:10px";
-        corpoVersiculo.appendChild(img);
-      }
-      corpoVersiculo.appendChild(el("p", "hc-versiculo", v.texto));
-      if (v.referencia) corpoVersiculo.appendChild(el("p", "hc-ref", v.referencia));
-
-      var status = el("p", "hc-meta", "");
-      var acoes = el("div", "hc-acoes");
-
-      // Curtir
-      var btnCurtir = el("button", "hc-botao", "Curtir");
-      btnCurtir.type = "button";
-      function pintarCurtida() {
-        var curtiu = Boolean(estado.curtidas[chave]);
-        btnCurtir.setAttribute("aria-pressed", curtiu ? "true" : "false");
-        btnCurtir.textContent = curtiu ? "♥ Curtido" : "♡ Curtir";
-      }
-      pintarCurtida();
-      btnCurtir.addEventListener("click", function () {
-        if (estado.curtidas[chave]) delete estado.curtidas[chave];
-        else estado.curtidas[chave] = true;
-        gravarLocal(estado);
-        pintarCurtida();
-        var s1 = null; try { s1 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
-        if (s1 && s1.id) {
-          if (estado.curtidas[chave]) {
-            rest("POST", "/rest/v1/curtidas_dia",
-              { perfil_id: s1.id, data: v.data || hoje() });
-          } else {
-            rest("DELETE", "/rest/v1/curtidas_dia?perfil_id=eq." +
-              encodeURIComponent(s1.id) + "&data=eq." + encodeURIComponent(v.data || hoje()));
-          }
-        }
-      });
-
-      // Compartilhar
-      var btnCompartilhar = el("button", "hc-botao", "Compartilhar");
-      btnCompartilhar.type = "button";
-      btnCompartilhar.addEventListener("click", function () {
-        if (window.HagahCompartilhar && HagahCompartilhar.versiculo) {
-          HagahCompartilhar.versiculo(v.texto, v.referencia || "");
-          return;
-        }
-        var texto = v.referencia ? v.texto + " — " + v.referencia : v.texto;
-        if (navigator.share) {
-          navigator.share({ title: "Bíblia Hagah", text: texto }).catch(function () { /* cancelou */ });
-        } else if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(texto).then(function () {
-            status.textContent = "Copiado.";
-          }).catch(function () { status.textContent = texto; });
-        } else {
-          status.textContent = texto;
-        }
-      });
-
-      // Comentar (abre/fecha a área)
-      var btnComentar = el("button", "hc-botao", "Comentar");
-      btnComentar.type = "button";
-      btnComentar.setAttribute("aria-expanded", "false");
-      acoes.appendChild(btnCurtir);
-      acoes.appendChild(btnComentar);
-      acoes.appendChild(btnCompartilhar);
-      corpoVersiculo.appendChild(acoes);
-      corpoVersiculo.appendChild(status);
-
-      var areaComentarios = el("div", "hc-comentarios");
-      areaComentarios.hidden = true;
-      var lista = el("div");
-      areaComentarios.appendChild(lista);
-
-      function desenharComentarios(remotos) {
-        lista.innerHTML = "";
-        var locais = estado.comentarios[chave] || [];
-        var todos = [];
-        (remotos || []).forEach(function (c) {
-          if (c && c.texto) todos.push({ texto: c.texto, quem: c.autor_nome || null });
-        });
-        locais.forEach(function (c) {
-          // Não duplica o que já voltou do servidor com o mesmo texto.
-          if (!todos.some(function (t) { return t.texto === c.texto; })) {
-            todos.push({ texto: c.texto, quem: null });
-          }
-        });
-        if (!todos.length) {
-          lista.appendChild(el("p", "hc-meta", "Nenhum comentário ainda."));
-          return;
-        }
-        todos.forEach(function (c) {
-          var div = el("div", "hc-comentario");
-          if (c.quem) div.appendChild(el("div", "quem", String(c.quem)));
-          div.appendChild(el("div", null, String(c.texto)));
-          lista.appendChild(div);
-        });
-      }
-      desenharComentarios(null);
-
-      var linha = el("div", "hc-linha");
-      var campo = el("input", "hc-campo");
-      campo.type = "text";
-      campo.placeholder = "Escreva um comentário";
-      campo.setAttribute("aria-label", "Escreva um comentário");
-      campo.maxLength = 500;
-      var btnEnviar = el("button", "hc-acao", "Enviar");
-      btnEnviar.type = "button";
-      linha.appendChild(campo); linha.appendChild(btnEnviar);
-      areaComentarios.appendChild(linha);
-      corpoVersiculo.appendChild(areaComentarios);
-
-      function enviarComentario() {
-        var texto = campo.value.trim();
-        if (!texto) return;
-        if (!estado.comentarios[chave]) estado.comentarios[chave] = [];
-        estado.comentarios[chave].push({ texto: texto, em: new Date().toISOString() });
-        gravarLocal(estado);
-        campo.value = "";
-        desenharComentarios(null);
-        var s2 = null; try { s2 = JSON.parse(localStorage.getItem("hagah_sessao") || "null"); } catch (e) {}
-        (s2 && s2.id ? rest("POST", "/rest/v1/comentarios_dia",
-          { perfil_id: s2.id, data: v.data || hoje(), texto: texto })
-          : Promise.resolve(null))
-          .then(function (ok) {
-            status.textContent = ok ? "Comentário enviado." : "Guardado neste aparelho.";
-          });
-      }
-      btnEnviar.addEventListener("click", enviarComentario);
-      campo.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") enviarComentario();
-      });
-
-      btnComentar.addEventListener("click", function () {
-        areaComentarios.hidden = !areaComentarios.hidden;
-        btnComentar.setAttribute("aria-expanded", areaComentarios.hidden ? "false" : "true");
-        if (!areaComentarios.hidden) {
-          campo.focus();
-          // Comentários públicos do dia, quando o Supabase estiver ligado.
-          rest("GET", "/rest/v1/comentarios_dia" +
-            "?select=texto,perfil_id,criado_em&removido=eq.false" +
-            "&data=eq." + encodeURIComponent(v.data || hoje()) +
-            "&order=criado_em.asc&limit=100")
-            .then(function (remotos) {
-              if (Array.isArray(remotos)) desenharComentarios(remotos);
-            });
-        }
-      });
-    }
-
-    if (window.HagahSupabase && typeof window.HagahSupabase.versiculoDoDia === "function") {
-      window.HagahSupabase.versiculoDoDia()
-        .then(function (dados) { desenharVersiculo(normalizarVersiculo(dados)); })
-        .catch(function () { desenharVersiculo(null); });
-    } else {
-      desenharVersiculo(null);
-    }
-
-    // ---------- Igrejas por cidade ----------
-    var cartaoIgrejas = el("div", "hc-cartao");
-    cartaoIgrejas.appendChild(el("h3", null, "Igrejas"));
-    var linhaCidade = el("div", "hc-linha");
-    var campoCidade = el("input", "hc-campo");
-    campoCidade.type = "search";
-    campoCidade.placeholder = "Sua cidade";
-    campoCidade.setAttribute("aria-label", "Sua cidade");
-    var btnBuscar = el("button", "hc-acao", "Buscar");
-    btnBuscar.type = "button";
-    linhaCidade.appendChild(campoCidade); linhaCidade.appendChild(btnBuscar);
-    cartaoIgrejas.appendChild(linhaCidade);
-    var listaIgrejas = el("div");
-    listaIgrejas.appendChild(el("p", "hc-meta", "Carregando…"));
-    cartaoIgrejas.appendChild(listaIgrejas);
-    raiz.appendChild(cartaoIgrejas);
-
-    var todasIgrejas = null; // null = ainda não buscou; [] = buscou e não há
-
-    function desenharIgrejas() {
-      listaIgrejas.innerHTML = "";
-      if (todasIgrejas === null) {
-        listaIgrejas.appendChild(el("p", "hc-meta", "Carregando…"));
-        return;
-      }
-      var q = semAcento(campoCidade.value.trim());
-      var filtradas = q
-        ? todasIgrejas.filter(function (i) {
-            return semAcento(i.cidade).indexOf(q) >= 0;
-          })
-        : todasIgrejas;
-      if (!filtradas.length) {
-        listaIgrejas.appendChild(el("p", null,
-          todasIgrejas.length ? "Nenhuma igreja nessa cidade ainda." : "Em breve."));
-        return;
-      }
-      filtradas.forEach(function (i) {
-        var div = el("div", "hc-igreja");
-        div.appendChild(el("b", null, String(i.nome || "")));
-        var metas = [];
-        var local = [i.cidade, i.estado || i.uf].filter(Boolean).join("/");
-        if (local) metas.push(local);
-        if (i.denominacao) metas.push(String(i.denominacao));
-        if (i.endereco) metas.push(String(i.endereco));
-        if (metas.length) div.appendChild(el("div", "hc-meta", metas.join(" · ")));
-        listaIgrejas.appendChild(div);
-      });
-    }
-
-    function buscarIgrejas() {
-      var promessa;
-      if (window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function") {
-        promessa = window.HagahSupabase.igrejas();
-      } else {
-        promessa = rest("GET", "/rest/v1/igrejas" +
-          "?select=id,nome,cidade,estado,endereco,denominacao&ativa=eq.true" +
-          "&order=cidade.asc,nome.asc");
-      }
-      Promise.resolve(promessa)
-        .then(function (dados) {
-          todasIgrejas = Array.isArray(dados) ? dados : [];
-          desenharIgrejas();
-        })
-        .catch(function () { todasIgrejas = []; desenharIgrejas(); });
-    }
-    campoCidade.addEventListener("input", desenharIgrejas);
-    campoCidade.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") desenharIgrejas();
+    // Base em paralelo: livros, igrejas e (logado) perfil/vínculos/papéis.
+    var base = Promise.all([
+      carregarLivros(),
+      window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function"
+        ? window.HagahSupabase.igrejas().catch(function () { return null; })
+        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao" +
+            "&ativa=eq.true&order=cidade.asc,nome.asc"),
+      ctx.logado
+        ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,mostrar_nome," +
+            "mostrar_cidade,mostrar_igreja&id=eq." + encodeURIComponent(ctx.sessao.id))
+        : Promise.resolve(null),
+      ctx.logado
+        ? getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq." +
+            encodeURIComponent(ctx.sessao.id))
+        : Promise.resolve(null),
+      ctx.logado
+        ? getLista("/rest/v1/papeis?select=papel,igreja_id,titulo,pode_gerenciar" +
+            "&perfil_id=eq." + encodeURIComponent(ctx.sessao.id) + "&ativo=eq.true")
+        : Promise.resolve(null)
+    ]).then(function (resultados) {
+      if (!ctx.vivo()) return;
+      ctx.livros = resultados[0] || [];
+      ctx.igrejas = Array.isArray(resultados[1]) ? resultados[1] : [];
+      ctx.igrejaPorId = {};
+      ctx.igrejas.forEach(function (i) { ctx.igrejaPorId[i.id] = i; });
+      ctx.meuPerfil = resultados[2] && resultados[2][0] ? resultados[2][0] : null;
+      ctx.vinculos = {};
+      (resultados[3] || []).forEach(function (v) { ctx.vinculos[v.igreja_id] = v.tipo; });
+      ctx.papeis = resultados[4] || [];
+      atualizarMinhaIgreja(ctx);
+      redesenharIgrejas();
+      secaoDevocional(ctx, secaoDevocionalEl);
     });
-    btnBuscar.addEventListener("click", desenharIgrejas);
-    buscarIgrejas();
+
+    // Versículo e avisos esperam a base (nomes de livros/igrejas e
+    // audiência dependem dela), mas não um ao outro.
+    base.then(function () {
+      if (!ctx.vivo()) return;
+      cartaoVersiculo(ctx, secaoVersiculo);
+      secaoAvisos(ctx, secaoAvisosEl);
+    });
   }
 
   HagahComunidade.render = HagahComunidade;

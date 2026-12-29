@@ -48,7 +48,8 @@ let abaAtual = "inicio";
 let renderToken = 0;
 function montarAbas() {
   $("#abas").innerHTML = ABAS.map(([id, g, n]) =>
-    `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("");
+    `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("") +
+    `<button data-aba="perfil" class="nav-perfil ${abaAtual === "perfil" ? "ativo" : ""}"><span class="glifo">👤</span>Perfil</button>`;
   $("#abas").querySelectorAll("button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
 }
 async function abrirAba(id) {

@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.saude]
 verify_jwt = false
+
+[functions.videos]
+verify_jwt = false

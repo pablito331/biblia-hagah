@@ -1,13 +1,18 @@
 // Bíblia Hagah PWA — aba Estudo (JS puro, sem framework).
 // Uso: HagahEstudo(elemento[, { baseDados: "dados/" }])
 // Grade de cards compactos; tocar abre painel focado com botão Voltar.
-// Dados (fetch relativo, gerados fora daqui):
-//   dados/catalogo-resumo.json   { modulos: [...] } (ou lista direta)
-//   dados/linha-tempo.json       { eventos: [...] } (ou lista direta)
-//   dados/lugares-resumo.json    { lugares: [...] } (ou lista direta)
-//   dados/rotas.json             { rotas: [...] }   (ou lista direta)
-//   dados/ilustrados.json        { itens: [...] }   (ou lista direta)
-//   dados/utley-livros.json      { livros: [...] }  (ou lista direta)
+// Dados reais (fetch relativo; gerados por scripts/exportar-pwa.py e
+// scripts/exportar-estudo-pwa.py a partir de biblia.db):
+//   dados/catalogo-resumo.json   módulos da Biblioteca
+//   dados/utley/indice.json      livros/extras do Utley + utley/<COD>.json
+//                                com o texto completo por seção/capítulo
+//   dados/historias.json         50 histórias, quadros com imagem Door43
+//   dados/temas.json             Deus e a Família, lições com texto completo
+//   dados/ilustrados.json        partes + imagens (dados/ilustrados-img/)
+//   dados/lugares-resumo.json    lugares com lat/lng (mapa: tiles OSM
+//                                desenhados aqui, sem biblioteca de CDN)
+//   dados/rotas.json             rotas com paradas (lat/lng) p/ mapa
+//   dados/linha-tempo.json       eventos
 //   dados/original/<COD>.json    palavras do livro (formatos tolerados abaixo)
 // Arquivo ausente/vazio => só "Em breve." na tela. Sem mock, sem chave,
 // sem link de Drive exposto: módulo se mostra pelo nome/tipo/tamanho.
@@ -44,15 +49,15 @@
 
   var CARDS = [
     { id: "original", titulo: "Original", sub: "Hebraico e grego" },
-    { id: "utley", titulo: "Utley", sub: "Comentário" },
+    { id: "utley", titulo: "Utley", sub: "Comentário completo" },
     { id: "videos", titulo: "Vídeos", sub: "Estudos em vídeo" },
-    { id: "ilustrados", titulo: "Ilustrados", sub: "Estudos ilustrados" },
-    { id: "historias", titulo: "Histórias", sub: "Histórias bíblicas" },
-    { id: "temas", titulo: "Temas", sub: "Estudos por tema" },
+    { id: "ilustrados", titulo: "Ilustrados", sub: "Estudos com imagens" },
+    { id: "historias", titulo: "Histórias", sub: "50 histórias bíblicas" },
+    { id: "temas", titulo: "Temas", sub: "Deus e a Família" },
     { id: "mapas", titulo: "Mapas", sub: "Lugares bíblicos" },
     { id: "rotas", titulo: "Rotas", sub: "Jornadas" },
     { id: "linha-tempo", titulo: "Linha do tempo", sub: "Eventos" },
-    { id: "biblioteca", titulo: "Biblioteca", sub: "129 módulos" }
+    { id: "biblioteca", titulo: "Biblioteca", sub: "125 módulos" }
   ];
 
   function estilos() {
@@ -84,7 +89,33 @@
       ".he-palavra .t,.he-palavra .g,.he-palavra .c{display:block;font-size:12.5px}" +
       ".he-palavra .t{opacity:.75;font-style:italic}.he-palavra .c{opacity:.65}" +
       ".he-acao{background:var(--verde,#556b2f);color:#fff;border:0;border-radius:999px;" +
-      "padding:9px 18px;font:inherit;cursor:pointer}";
+      "padding:9px 18px;font:inherit;cursor:pointer}" +
+      ".he-compartilhar{background:transparent;color:var(--verde,#556b2f);border:1px solid " +
+      "color-mix(in srgb,var(--verde,#556b2f) 55%,transparent);border-radius:999px;" +
+      "padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer;margin:8px 8px 4px 0}" +
+      ".he-texto{line-height:1.65}.he-texto p{margin:0 0 10px;white-space:pre-wrap}" +
+      ".he-img{width:100%;max-height:420px;object-fit:contain;border-radius:12px;" +
+      "background:color-mix(in srgb,var(--texto,#26241d) 6%,transparent);margin:8px 0 4px}" +
+      ".he-thumb{width:100%;height:96px;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px}" +
+      ".he-clicavel{cursor:pointer}.he-clicavel:hover{opacity:.85}" +
+      ".he-destaque{background:color-mix(in srgb,var(--verde,#556b2f) 14%,transparent);border-radius:10px;padding:10px}" +
+      ".he-mapa{position:relative;width:100%;height:320px;overflow:hidden;border-radius:14px;" +
+      "background:#e8e4d8;border:1px solid color-mix(in srgb,var(--texto,#26241d) 18%,transparent);margin:8px 0}" +
+      ".he-mapa img.tile{position:absolute;width:256px;height:256px;max-width:none}" +
+      ".he-mapa svg{position:absolute;inset:0;pointer-events:none}" +
+      ".he-pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;" +
+      "padding:0 5px;border-radius:999px;background:var(--verde,#556b2f);color:#fff;" +
+      "border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);font-size:12px;font-weight:700;" +
+      "display:flex;align-items:center;justify-content:center;z-index:3}" +
+      ".he-atribuicao{position:absolute;right:0;bottom:0;z-index:4;background:rgba(255,255,255,.85);" +
+      "color:#333;font-size:11px;padding:2px 7px;border-radius:8px 0 0 0}" +
+      ".he-atribuicao a{color:#2456a6}" +
+      ".he-zoom{position:absolute;left:8px;top:8px;z-index:4;display:flex;flex-direction:column;gap:6px}" +
+      ".he-zoom button{width:36px;height:36px;border-radius:10px;border:1px solid rgba(0,0,0,.25);" +
+      "background:rgba(255,255,255,.92);color:#26241d;font-size:19px;cursor:pointer;padding:0}" +
+      ".he-mapa-nota{position:absolute;inset:auto 10px 26px 10px;z-index:4;background:rgba(255,255,255,.92);" +
+      "color:#333;border-radius:10px;padding:8px 11px;font-size:13px}" +
+      "details.he-item summary{cursor:pointer;font-weight:600;padding:2px 0}";
     document.head.appendChild(s);
   }
 
@@ -191,6 +222,8 @@
       if (extra === null) return;
       if (extra) { try { localStorage.setItem(chave, extra); } catch (e) {} }
       var texto = primeiro(item, ["descricao", "resumo", "texto", "description"]) || titulo || "";
+      texto = String(texto);
+      if (texto.length > 1500) texto = texto.slice(0, 1500).trim() + "…";
       var autor = primeiro(item, ["autor", "fonte", "marcador"]) || "";
       var selo = primeiro(item, ["selo", "licenca", "marcador_traducao"]) || "";
       if (window.HagahCompartilhar && HagahCompartilhar.estudo) {
@@ -227,15 +260,364 @@
       desenhar();
     }
 
+    // Texto longo em parágrafos (quebra dupla do dado; sem HTML do dado).
+    function paragrafos(caixa, texto) {
+      var div = el("div", "he-texto");
+      String(texto || "").split(/\n\s*\n/).forEach(function (p) {
+        if (p.trim()) div.appendChild(el("p", null, p.trim()));
+      });
+      caixa.appendChild(div);
+      return div;
+    }
+    function botaoCompartilhar(caixa, item, titulo) {
+      var b = el("button", "he-compartilhar", "Compartilhar");
+      b.type = "button";
+      b.addEventListener("click", function () { compartilharEstudo(item, titulo); });
+      caixa.appendChild(b);
+      return b;
+    }
+    function botaoVoltarInterno(caixa, rotulo, acao) {
+      var b = el("button", "he-voltar", "← " + rotulo);
+      b.type = "button";
+      b.addEventListener("click", acao);
+      caixa.appendChild(b);
+      return b;
+    }
+    function nomeLivro(cod) {
+      var l = LIVROS.filter(function (x) { return x[0] === cod; })[0];
+      return l ? l[1] : cod;
+    }
+
+    // Mapa com tiles do OpenStreetMap desenhados aqui (img posicionadas +
+    // pinos/linha em SVG), sem biblioteca de CDN. pontos: [{lat,lng,nome}]
+    // opcoes: { zoom, linha } — sem zoom, enquadra todos os pontos.
+    function mapaTiles(caixa, pontos, opcoes) {
+      opcoes = opcoes || {};
+      var validos = (pontos || []).filter(function (p) {
+        return p && isFinite(p.lat) && isFinite(p.lng);
+      });
+      if (!validos.length) return null;
+      var altura = 320;
+      var mapa = el("div", "he-mapa");
+      mapa.setAttribute("role", "img");
+      mapa.setAttribute("aria-label",
+        "Mapa: " + validos.map(function (p) { return p.nome || ""; }).join(", "));
+      caixa.appendChild(mapa);
+      var zoom = opcoes.zoom || null;
+
+      function projetar(lat, lng, z) {
+        var tam = 256 * Math.pow(2, z);
+        var rad = lat * Math.PI / 180;
+        return {
+          x: (lng + 180) / 360 * tam,
+          y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * tam
+        };
+      }
+      function desenhar() {
+        var largura = mapa.clientWidth || caixa.clientWidth || 640;
+        var z = zoom;
+        if (z == null) {
+          z = 8;
+          for (var cand = 15; cand >= 3; cand--) {
+            var xs = validos.map(function (p) { return projetar(p.lat, p.lng, cand).x; });
+            var ys = validos.map(function (p) { return projetar(p.lat, p.lng, cand).y; });
+            if (Math.max.apply(null, xs) - Math.min.apply(null, xs) <= largura - 70 &&
+                Math.max.apply(null, ys) - Math.min.apply(null, ys) <= altura - 70) {
+              z = cand; break;
+            }
+            z = cand;
+          }
+          zoom = z;
+        }
+        var proj = validos.map(function (p) { return projetar(p.lat, p.lng, z); });
+        var cx = (Math.min.apply(null, proj.map(function (p) { return p.x; })) +
+                  Math.max.apply(null, proj.map(function (p) { return p.x; }))) / 2;
+        var cy = (Math.min.apply(null, proj.map(function (p) { return p.y; })) +
+                  Math.max.apply(null, proj.map(function (p) { return p.y; }))) / 2;
+        var origemX = cx - largura / 2, origemY = cy - altura / 2;
+        mapa.innerHTML = "";
+        var maxTile = Math.pow(2, z);
+        var falhas = 0, totalTiles = 0;
+        for (var tx = Math.floor(origemX / 256); tx * 256 < origemX + largura; tx++) {
+          for (var ty = Math.floor(origemY / 256); ty * 256 < origemY + altura; ty++) {
+            if (ty < 0 || ty >= maxTile) continue;
+            var img = document.createElement("img");
+            img.className = "tile";
+            img.alt = "";
+            img.loading = "lazy";
+            img.style.left = (tx * 256 - origemX) + "px";
+            img.style.top = (ty * 256 - origemY) + "px";
+            totalTiles++;
+            img.addEventListener("error", function () {
+              falhas++;
+              if (falhas >= totalTiles && !mapa.querySelector(".he-mapa-nota")) {
+                mapa.appendChild(el("div", "he-mapa-nota",
+                  "O mapa precisa de internet para carregar as imagens do OpenStreetMap."));
+              }
+            });
+            img.src = "https://tile.openstreetmap.org/" + z + "/" +
+              ((tx % maxTile) + maxTile) % maxTile + "/" + ty + ".png";
+            mapa.appendChild(img);
+          }
+        }
+        if (opcoes.linha && proj.length > 1) {
+          var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("width", largura); svg.setAttribute("height", altura);
+          var linha = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          linha.setAttribute("points", proj.map(function (p) {
+            return (p.x - origemX) + "," + (p.y - origemY);
+          }).join(" "));
+          linha.setAttribute("fill", "none");
+          linha.setAttribute("stroke", "#b8860b");
+          linha.setAttribute("stroke-width", "3");
+          linha.setAttribute("stroke-linejoin", "round");
+          svg.appendChild(linha);
+          mapa.appendChild(svg);
+        }
+        proj.forEach(function (p, i) {
+          var pin = el("div", "he-pin",
+            validos.length > 1 ? String(i + 1) : "●");
+          pin.style.left = (p.x - origemX) + "px";
+          pin.style.top = (p.y - origemY) + "px";
+          if (validos[i].nome) pin.title = validos[i].nome;
+          mapa.appendChild(pin);
+        });
+        var zoomBox = el("div", "he-zoom");
+        [["+", 1, "Aproximar mapa"], ["−", -1, "Afastar mapa"]].forEach(function (cfg) {
+          var b = el("button", null, cfg[0]);
+          b.type = "button"; b.setAttribute("aria-label", cfg[2]);
+          b.addEventListener("click", function () {
+            zoom = Math.max(3, Math.min(16, zoom + cfg[1]));
+            desenhar();
+          });
+          zoomBox.appendChild(b);
+        });
+        mapa.appendChild(zoomBox);
+        var atrib = el("div", "he-atribuicao");
+        atrib.appendChild(document.createTextNode("© "));
+        var a = el("a", null, "OpenStreetMap");
+        a.href = "https://www.openstreetmap.org/copyright";
+        a.target = "_blank"; a.rel = "noopener";
+        atrib.appendChild(a);
+        atrib.appendChild(document.createTextNode(" contributors"));
+        mapa.appendChild(atrib);
+      }
+      // Largura real só depois de entrar na tela.
+      if (window.requestAnimationFrame) requestAnimationFrame(desenhar);
+      else desenhar();
+      return mapa;
+    }
+
     // ---- Painéis ----
     var paineis = {
       "utley": function (caixa) {
-        return buscar("utley-livros.json").then(function (d) {
-          var itens = listaDe(d, ["volumes", "livros", "itens", "modulos"]);
-          if (itens.length) { listaSimples(caixa, itens); return; }
-          return doCatalogo(["comentario"], "utley-").then(function (mods) {
-            listaSimples(caixa, mods);
+        return buscar("utley/indice.json").then(function (indice) {
+          if (!indice || !indice.livros || !indice.livros.length) {
+            return doCatalogo(["comentario"], "utley-").then(function (mods) {
+              listaSimples(caixa, mods);
+            });
+          }
+          caixa.appendChild(el("p", "he-meta",
+            (indice.marcador || "Fonte humana — Bob Utley") + " · " +
+            indice.total_secoes + " seções de texto completo · " +
+            (indice.licenca || "")));
+          var linha = el("div", "he-linha");
+          var selLivro = el("select", "he-sel");
+          selLivro.setAttribute("aria-label", "Livro do comentário");
+          function grupo(rotulo, entradas) {
+            if (!entradas || !entradas.length) return;
+            var g = document.createElement("optgroup");
+            g.label = rotulo;
+            entradas.forEach(function (e) {
+              var o = el("option", null, e.nome + " (" + e.secoes + " seções)");
+              o.value = e.arquivo;
+              g.appendChild(o);
+            });
+            selLivro.appendChild(g);
+          }
+          grupo("Livros", indice.livros);
+          grupo("Volumes de estudo", indice.extras);
+          var selCap = el("select", "he-sel");
+          selCap.setAttribute("aria-label", "Capítulo");
+          linha.appendChild(selLivro); linha.appendChild(selCap);
+          var busca = el("input", "he-busca");
+          busca.type = "search";
+          busca.placeholder = "Buscar neste livro (título ou texto)";
+          busca.setAttribute("aria-label", "Buscar no Utley");
+          var resultados = el("div");
+          var area = el("div");
+          caixa.appendChild(linha); caixa.appendChild(busca);
+          caixa.appendChild(resultados); caixa.appendChild(area);
+
+          var dados = null, capitulos = [];
+          var TIPOS = { comentario: "Comentário", topico: "Tópico especial",
+            capitulo_contexto: "Contexto do capítulo", introducao: "Introdução",
+            abertura: "Abertura do volume", pagina: "Texto do volume" };
+
+          function refSecao(s) {
+            if (!dados || !dados.codigo || s.capitulo == null) return null;
+            var r = dados.nome + " " + s.capitulo;
+            if (s.versiculo_inicio) {
+              r += ":" + s.versiculo_inicio;
+              if (s.versiculo_fim && s.versiculo_fim !== s.versiculo_inicio) {
+                r += "–" + s.versiculo_fim;
+              }
+            }
+            return r;
+          }
+          function secaoDiv(s, recolhida) {
+            var div = el("div", "he-item");
+            div.id = "he-utley-" + s.id;
+            var titulo = s.titulo || refSecao(s) || "Seção";
+            var metas = [refSecao(s), TIPOS[s.tipo] || s.tipo];
+            if (dados.volumes && dados.volumes.length > 1) metas.push(s.volume);
+            if (recolhida) {
+              var det = el("details");
+              det.appendChild(el("summary", null, titulo));
+              var corpo = el("div");
+              det.appendChild(corpo);
+              var montado = false;
+              det.addEventListener("toggle", function () {
+                if (!det.open || montado) return;
+                montado = true;
+                corpo.appendChild(el("div", "he-meta",
+                  metas.filter(Boolean).join(" · ")));
+                paragrafos(corpo, s.texto);
+                botaoCompartilhar(corpo,
+                  { id: "utley-" + s.id, texto: s.texto,
+                    autor: dados.autor, selo: dados.marcador }, titulo);
+              });
+              div.appendChild(det);
+              return div;
+            }
+            div.appendChild(el("b", null, titulo));
+            div.appendChild(el("div", "he-meta", metas.filter(Boolean).join(" · ")));
+            paragrafos(div, s.texto);
+            botaoCompartilhar(div,
+              { id: "utley-" + s.id, texto: s.texto,
+                autor: dados.autor, selo: dados.marcador }, titulo);
+            return div;
+          }
+          function mostrarCapitulo(destacarId) {
+            area.innerHTML = "";
+            if (!dados) return;
+            var valor = selCap.value;
+            var secoes = dados.secoes.filter(function (s) {
+              if (valor === "tudo") return true;
+              if (valor === "") return s.capitulo == null;
+              return String(s.capitulo) === valor;
+            });
+            if (!secoes.length) { emBreve(area); return; }
+            var recolher = valor === "tudo";
+            secoes.forEach(function (s) { area.appendChild(secaoDiv(s, recolher)); });
+            // Anterior / próximo capítulo.
+            var idx = capitulos.indexOf(valor);
+            var nav = el("div", "he-linha");
+            if (idx > 0) {
+              var ant = el("button", "he-voltar", "← Anterior");
+              ant.type = "button";
+              ant.addEventListener("click", function () {
+                selCap.value = capitulos[idx - 1]; mostrarCapitulo();
+                selCap.scrollIntoView();
+              });
+              nav.appendChild(ant);
+            }
+            if (idx >= 0 && idx < capitulos.length - 1) {
+              var prox = el("button", "he-voltar", "Próximo →");
+              prox.type = "button";
+              prox.addEventListener("click", function () {
+                selCap.value = capitulos[idx + 1]; mostrarCapitulo();
+                selCap.scrollIntoView();
+              });
+              nav.appendChild(prox);
+            }
+            if (nav.children.length) area.appendChild(nav);
+            if (destacarId) {
+              var alvo = document.getElementById("he-utley-" + destacarId);
+              if (alvo) {
+                var det = alvo.querySelector("details");
+                if (det && !det.open) {
+                  det.open = true;
+                  det.dispatchEvent(new Event("toggle"));
+                }
+                alvo.classList.add("he-destaque");
+                alvo.scrollIntoView();
+              }
+            }
+          }
+          function carregar(arquivo) {
+            area.innerHTML = "";
+            area.appendChild(el("p", "he-meta", "Carregando…"));
+            resultados.innerHTML = ""; busca.value = "";
+            return buscar("utley/" + arquivo).then(function (d) {
+              dados = d;
+              if (!dados) { area.innerHTML = ""; emBreve(area); return; }
+              capitulos = [];
+              selCap.innerHTML = "";
+              if (dados.codigo && dados.secoes.some(function (s) { return s.capitulo == null; })) {
+                capitulos.push("");
+                var o0 = el("option", null, "Abertura / introdução");
+                o0.value = ""; selCap.appendChild(o0);
+              }
+              (dados.capitulos || []).forEach(function (c) {
+                capitulos.push(String(c));
+                var o = el("option", null, "Capítulo " + c);
+                o.value = String(c); selCap.appendChild(o);
+              });
+              if (!capitulos.length) {
+                capitulos.push("tudo");
+                var ot = el("option", null,
+                  "Texto completo (" + dados.secoes.length + " seções)");
+                ot.value = "tudo"; selCap.appendChild(ot);
+              }
+              selCap.value = capitulos.length > 1 && capitulos[0] === ""
+                ? capitulos[1] : capitulos[0];
+              mostrarCapitulo();
+            });
+          }
+          selLivro.addEventListener("change", function () { carregar(selLivro.value); });
+          selCap.addEventListener("change", function () { mostrarCapitulo(); });
+
+          var timer = null;
+          busca.addEventListener("input", function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+              resultados.innerHTML = "";
+              var q = semAcento(busca.value.trim());
+              if (!dados || q.length < 3) return;
+              var achados = [];
+              dados.secoes.forEach(function (s) {
+                var pos = semAcento((s.titulo || "") + " " + (s.texto || "")).indexOf(q);
+                if (pos >= 0) achados.push({ s: s, pos: pos });
+              });
+              resultados.appendChild(el("p", "he-meta",
+                achados.length + (achados.length === 1 ? " seção encontrada" :
+                  " seções encontradas") + " em " + dados.nome));
+              achados.slice(0, 50).forEach(function (a) {
+                var s = a.s;
+                var div = el("div", "he-item he-clicavel");
+                div.appendChild(el("b", null, s.titulo || refSecao(s) || "Seção"));
+                var meta = [refSecao(s), TIPOS[s.tipo] || s.tipo].filter(Boolean);
+                if (meta.length) div.appendChild(el("div", "he-meta", meta.join(" · ")));
+                var texto = String(s.texto || "");
+                var ini = Math.max(0, Math.min(a.pos, texto.length) - 70);
+                div.appendChild(el("div", "he-meta",
+                  (ini ? "…" : "") + texto.slice(ini, ini + 180).replace(/\s+/g, " ") + "…"));
+                div.addEventListener("click", function () {
+                  selCap.value = s.capitulo == null
+                    ? (capitulos.indexOf("") >= 0 ? "" : "tudo")
+                    : String(s.capitulo);
+                  mostrarCapitulo(s.id);
+                });
+                resultados.appendChild(div);
+              });
+              if (achados.length > 50) {
+                resultados.appendChild(el("p", "he-meta",
+                  "Mostrando 50 de " + achados.length + " — refine a busca."));
+              }
+            }, 250);
           });
+          return carregar(selLivro.value);
         });
       },
       "videos": function (caixa) {
@@ -251,64 +633,359 @@
               listaSimples(caixa, mods);
             });
           }
-          itens.forEach(function (item) {
-            itemGenerico(caixa, item);
-            var partes = Array.isArray(item.partes) ? item.partes : [];
-            if (!partes.length) return;
-            var det = el("details", "he-item");
-            det.appendChild(el("summary", null, "Abrir as " + partes.length + " partes"));
-            partes.forEach(function (p) {
+          function imagemDiv(img) {
+            var div = el("div");
+            if (!img) return div;
+            if (img.src) {
+              var im = document.createElement("img");
+              im.className = "he-img";
+              im.loading = "lazy";
+              im.alt = img.legenda || img.titulo_commons || "";
+              if (img.largura && img.altura) {
+                im.width = img.largura; im.height = img.altura;
+              }
+              im.src = base + img.src;
+              div.appendChild(im);
+            }
+            if (img.legenda) div.appendChild(el("div", null, String(img.legenda)));
+            var credito = [img.credito || img.autor, img.licenca]
+              .filter(Boolean).join(" · ");
+            if (credito) div.appendChild(el("div", "he-meta", credito));
+            if (img.pagina && /^https?:\/\//.test(img.pagina)) {
+              var a = el("a", "he-meta", "Página da imagem");
+              a.href = img.pagina; a.target = "_blank"; a.rel = "noopener";
+              div.appendChild(a);
+            }
+            return div;
+          }
+          function lista() {
+            caixa.innerHTML = "";
+            var grade = el("div", "he-grade");
+            itens.forEach(function (item) {
+              var b = el("button", "he-card");
+              b.type = "button";
+              var capa = (item.imagens || [])[0] ||
+                ((item.partes || []).filter(function (p) { return p.imagem; })[0] || {}).imagem;
+              if (capa && capa.src) {
+                var im = document.createElement("img");
+                im.className = "he-thumb"; im.loading = "lazy"; im.alt = "";
+                im.src = base + capa.src;
+                b.appendChild(im);
+              }
+              b.appendChild(el("b", null, String(item.titulo || item.id)));
+              b.appendChild(el("span", null,
+                (item.total_partes || (item.partes || []).length) + " partes · " +
+                (item.total_imagens || (item.imagens || []).length) + " imagens"));
+              b.addEventListener("click", function () { detalhe(item); });
+              grade.appendChild(b);
+            });
+            caixa.appendChild(grade);
+          }
+          function detalhe(item) {
+            caixa.innerHTML = "";
+            botaoVoltarInterno(caixa, "Ilustrados", lista);
+            caixa.appendChild(el("h3", null, String(item.titulo || "")));
+            if (item.descricao) paragrafos(caixa, item.descricao);
+            var fontes = Array.isArray(item.fontes) ? item.fontes.map(function (f) {
+              return typeof f === "string" ? f : (f.fonte || "");
+            }).filter(Boolean) : [];
+            caixa.appendChild(el("p", "he-meta",
+              [item.marcador].concat(fontes).filter(Boolean).join(" · ")));
+            botaoCompartilhar(caixa,
+              { id: "ilustrado-" + item.id, texto: item.descricao || item.titulo,
+                selo: item.marcador }, item.titulo);
+            var usadas = {};
+            (item.partes || []).forEach(function (parte) {
               var div = el("div", "he-item");
               div.appendChild(el("b", null,
-                (p.ordem ? p.ordem + ". " : "") + String(p.titulo || "")));
-              if (p.referencia) div.appendChild(el("div", "he-meta", String(p.referencia)));
-              var texto = primeiro(p, ["explicacao", "texto_resumido", "texto_blivre", "texto_nota"]);
-              if (texto) div.appendChild(el("div", null, String(texto)));
-              var img = p.imagem && typeof p.imagem === "object" ? p.imagem : null;
-              if (img && (img.legenda || img.credito)) {
-                div.appendChild(el("div", "he-meta",
-                  [img.legenda, img.credito].filter(Boolean).join(" · ")));
+                (parte.ordem ? parte.ordem + ". " : "") + String(parte.titulo || "")));
+              var ref = parte.referencia ||
+                (parte.livro ? nomeLivro(parte.livro) + " " + parte.capitulo +
+                  (parte.versiculo_inicio ? ":" + parte.versiculo_inicio : "") : null);
+              if (ref) div.appendChild(el("div", "he-meta", String(ref)));
+              if (parte.imagem) {
+                usadas[parte.imagem.src] = true;
+                div.appendChild(imagemDiv(parte.imagem));
               }
-              det.appendChild(div);
+              if (parte.texto_blivre) paragrafos(div, parte.texto_blivre);
+              if (parte.texto_nota) {
+                div.appendChild(el("div", "he-meta", String(parte.texto_nota)));
+              }
+              if (parte.explicacao) paragrafos(div, parte.explicacao);
+              [["Notas", parte.notas], ["Verbetes", parte.verbetes]].forEach(function (cfg) {
+                var listaNotas = Array.isArray(cfg[1]) ? cfg[1] : [];
+                if (!listaNotas.length) return;
+                var det = el("details", "he-item");
+                det.appendChild(el("summary", null, cfg[0] + " (" + listaNotas.length + ")"));
+                listaNotas.forEach(function (n) {
+                  if (n.titulo) det.appendChild(el("b", null, String(n.titulo)));
+                  if (n.texto) paragrafos(det, n.texto);
+                  var fonte = [n.fonte, n.marcador].filter(Boolean).join(" · ");
+                  if (fonte) det.appendChild(el("div", "he-meta", fonte));
+                });
+                div.appendChild(det);
+              });
+              if (Array.isArray(parte.veja_tambem) && parte.veja_tambem.length) {
+                div.appendChild(el("div", "he-meta", "Veja também: " +
+                  parte.veja_tambem.map(function (v) {
+                    return nomeLivro(v.livro) + " " + v.capitulo +
+                      (v.versiculo ? ":" + v.versiculo : "");
+                  }).join(" · ")));
+              }
+              botaoCompartilhar(div,
+                { id: "ilustrado-" + item.id + "-" + parte.ordem,
+                  texto: (ref ? ref + "\n" : "") +
+                    (parte.texto_blivre || parte.explicacao || parte.titulo || ""),
+                  selo: item.marcador },
+                item.titulo + " — " + parte.titulo);
+              caixa.appendChild(div);
             });
-            caixa.appendChild(det);
-          });
+            var extras = (item.imagens || []).filter(function (img) {
+              return !usadas[img.src];
+            });
+            if (extras.length) {
+              caixa.appendChild(el("h3", null, "Imagens do estudo"));
+              extras.forEach(function (img) {
+                var div = el("div", "he-item");
+                div.appendChild(imagemDiv(img));
+                caixa.appendChild(div);
+              });
+            }
+          }
+          lista();
         });
       },
       "historias": function (caixa) {
-        return doCatalogo(["historias"], "historias").then(function (mods) {
-          listaSimples(caixa, mods);
+        return buscar("historias.json").then(function (d) {
+          var historias = listaDe(d, ["historias", "itens"]);
+          if (!historias.length) {
+            return doCatalogo(["historias"], "historias").then(function (mods) {
+              listaSimples(caixa, mods);
+            });
+          }
+          var busca = el("input", "he-busca");
+          busca.type = "search"; busca.placeholder = "Buscar história";
+          busca.setAttribute("aria-label", "Buscar história");
+          var area = el("div");
+          function lista() {
+            caixa.innerHTML = "";
+            caixa.appendChild(busca); caixa.appendChild(area);
+            desenhar();
+          }
+          function desenhar() {
+            var q = semAcento(busca.value.trim());
+            var filtradas = q ? historias.filter(function (h) {
+              return semAcento(h.numero + " " + h.titulo + " " + h.referencia)
+                .indexOf(q) >= 0;
+            }) : historias;
+            area.innerHTML = "";
+            if (!filtradas.length) {
+              area.appendChild(el("p", null, "Nada encontrado."));
+              return;
+            }
+            var grade = el("div", "he-grade");
+            filtradas.forEach(function (h) {
+              var b = el("button", "he-card");
+              b.type = "button";
+              var primeiroQuadro = (h.quadros || [])[0];
+              if (primeiroQuadro && primeiroQuadro.imagem_url) {
+                var im = document.createElement("img");
+                im.className = "he-thumb"; im.loading = "lazy"; im.alt = "";
+                im.src = primeiroQuadro.imagem_url;
+                b.appendChild(im);
+              }
+              b.appendChild(el("b", null, h.numero + ". " + h.titulo));
+              b.appendChild(el("span", null, String(h.referencia || "")));
+              b.addEventListener("click", function () { detalhe(h); });
+              grade.appendChild(b);
+            });
+            area.appendChild(grade);
+          }
+          function detalhe(h) {
+            caixa.innerHTML = "";
+            botaoVoltarInterno(caixa, "Histórias", lista);
+            caixa.appendChild(el("h3", null, h.numero + ". " + h.titulo));
+            caixa.appendChild(el("p", "he-meta",
+              [h.referencia, h.marcador, h.licenca].filter(Boolean).join(" · ")));
+            botaoCompartilhar(caixa,
+              { id: "historia-" + h.numero,
+                texto: (h.referencia || "") + "\n" +
+                  (h.quadros || []).map(function (q) { return q.texto; }).join("\n\n"),
+                selo: h.creditos || h.marcador }, h.titulo);
+            (h.quadros || []).forEach(function (q) {
+              var div = el("div", "he-item");
+              if (q.imagem_url) {
+                var im = document.createElement("img");
+                im.className = "he-img"; im.loading = "lazy";
+                im.alt = h.titulo + " — quadro " + q.ordem;
+                im.src = q.imagem_url;
+                div.appendChild(im);
+              }
+              paragrafos(div, q.texto);
+              caixa.appendChild(div);
+            });
+            if (h.creditos) caixa.appendChild(el("p", "he-meta", h.creditos));
+            var nav = el("div", "he-linha");
+            var anterior = historias.filter(function (x) {
+              return x.numero === h.numero - 1;
+            })[0];
+            var proxima = historias.filter(function (x) {
+              return x.numero === h.numero + 1;
+            })[0];
+            if (anterior) {
+              var ba = el("button", "he-voltar", "← " + anterior.titulo);
+              ba.type = "button";
+              ba.addEventListener("click", function () { detalhe(anterior); });
+              nav.appendChild(ba);
+            }
+            if (proxima) {
+              var bp = el("button", "he-voltar", proxima.titulo + " →");
+              bp.type = "button";
+              bp.addEventListener("click", function () { detalhe(proxima); });
+              nav.appendChild(bp);
+            }
+            if (nav.children.length) caixa.appendChild(nav);
+          }
+          busca.addEventListener("input", desenhar);
+          lista();
         });
       },
       "temas": function (caixa) {
-        return doCatalogo(["estudo_tema", "tema", "temas"], null).then(function (mods) {
-          listaSimples(caixa, mods);
+        return buscar("temas.json").then(function (d) {
+          var temas = listaDe(d, ["temas", "itens"]);
+          if (!temas.length) {
+            return doCatalogo(["estudo_tema", "tema", "temas"], null)
+              .then(function (mods) { listaSimples(caixa, mods); });
+          }
+          function listaLicoes(tema) {
+            caixa.innerHTML = "";
+            caixa.appendChild(el("h3", null, String(tema.titulo || "")));
+            caixa.appendChild(el("p", "he-meta",
+              [tema.autor, tema.marcador, tema.licenca].filter(Boolean).join(" · ")));
+            (tema.licoes || []).forEach(function (licao, i) {
+              var div = el("div", "he-item he-clicavel");
+              div.appendChild(el("b", null,
+                (i + 1) + ". " + String(licao.titulo || "")));
+              div.addEventListener("click", function () { detalhe(tema, i); });
+              caixa.appendChild(div);
+            });
+          }
+          function detalhe(tema, i) {
+            var licao = tema.licoes[i];
+            caixa.innerHTML = "";
+            botaoVoltarInterno(caixa, tema.titulo, function () { listaLicoes(tema); });
+            caixa.appendChild(el("h3", null,
+              (i + 1) + ". " + String(licao.titulo || "")));
+            caixa.appendChild(el("p", "he-meta",
+              [tema.titulo, tema.autor, tema.marcador].filter(Boolean).join(" · ")));
+            paragrafos(caixa, licao.texto);
+            botaoCompartilhar(caixa,
+              { id: "tema-" + tema.id + "-" + licao.ordem, texto: licao.texto,
+                autor: tema.autor, selo: tema.marcador },
+              tema.titulo + " — " + licao.titulo);
+            var nav = el("div", "he-linha");
+            if (i > 0) {
+              var ba = el("button", "he-voltar", "← Lição anterior");
+              ba.type = "button";
+              ba.addEventListener("click", function () { detalhe(tema, i - 1); });
+              nav.appendChild(ba);
+            }
+            if (i < tema.licoes.length - 1) {
+              var bp = el("button", "he-voltar", "Próxima lição →");
+              bp.type = "button";
+              bp.addEventListener("click", function () { detalhe(tema, i + 1); });
+              nav.appendChild(bp);
+            }
+            if (nav.children.length) caixa.appendChild(nav);
+          }
+          if (temas.length === 1) { listaLicoes(temas[0]); return; }
+          temas.forEach(function (tema) {
+            var div = el("div", "he-item he-clicavel");
+            div.appendChild(el("b", null, String(tema.titulo || "")));
+            div.appendChild(el("div", "he-meta",
+              (tema.licoes || []).length + " lições · " + (tema.autor || "")));
+            div.addEventListener("click", function () { listaLicoes(tema); });
+            caixa.appendChild(div);
+          });
         });
       },
       "mapas": function (caixa) {
         return buscar("lugares-resumo.json").then(function (d) {
           var lugares = listaDe(d, ["lugares", "itens"]);
-          listaComBusca(caixa, lugares,
-            function (l) {
-              return [l.nome_pt, l.nome_en, l.nome, l.nome_atual, l.pais, l.regiao]
-                .filter(Boolean).join(" ");
-            },
-            function (cx, l) {
-              var div = el("div", "he-item");
-              div.appendChild(el("b", null,
-                String(primeiro(l, ["nome_pt", "nome_en", "nome", "name", "id"]) || "")));
-              var metas = [];
-              if (l.nome_pt && l.nome_en && l.nome_pt !== l.nome_en) metas.push(l.nome_en);
-              if (l.nome_atual) metas.push("hoje: " + l.nome_atual);
-              if (l.pais) metas.push(String(l.pais));
-              if (l.regiao) metas.push(String(l.regiao));
-              if (l.confianca) metas.push("identificação: " + l.confianca);
-              var n = Array.isArray(l.versiculos) ? l.versiculos.length
-                : (l.total_versiculos || l.versiculos);
-              if (typeof n === "number" && n > 0) metas.push(n + (n === 1 ? " versículo" : " versículos"));
+          if (!lugares.length) { emBreve(caixa); return; }
+          var busca = el("input", "he-busca");
+          busca.type = "search"; busca.placeholder = "Buscar lugar";
+          busca.setAttribute("aria-label", "Buscar lugar");
+          var area = el("div");
+          function nomeDe(l) {
+            return String(primeiro(l, ["nome_pt", "nome_en", "nome", "name", "id"]) || "");
+          }
+          function metasDe(l) {
+            var metas = [];
+            if (l.nome_pt && l.nome_en && l.nome_pt !== l.nome_en) metas.push(l.nome_en);
+            if (l.nome_atual) metas.push("hoje: " + l.nome_atual);
+            if (l.pais) metas.push(String(l.pais));
+            if (l.regiao) metas.push(String(l.regiao));
+            if (l.confianca) metas.push("identificação: " + l.confianca);
+            var n = Array.isArray(l.versiculos) ? l.versiculos.length
+              : (l.total_versiculos || l.versiculos);
+            if (typeof n === "number" && n > 0) {
+              metas.push(n + (n === 1 ? " versículo" : " versículos"));
+            }
+            return metas;
+          }
+          function lista() {
+            caixa.innerHTML = "";
+            caixa.appendChild(busca); caixa.appendChild(area);
+            desenhar();
+          }
+          function desenhar() {
+            var q = semAcento(busca.value.trim());
+            var filtrados = q ? lugares.filter(function (l) {
+              return semAcento([l.nome_pt, l.nome_en, l.nome_atual, l.pais, l.regiao]
+                .filter(Boolean).join(" ")).indexOf(q) >= 0;
+            }) : lugares;
+            area.innerHTML = "";
+            if (!filtrados.length) {
+              area.appendChild(el("p", null, "Nada encontrado."));
+              return;
+            }
+            filtrados.slice(0, 200).forEach(function (l) {
+              var div = el("div", "he-item he-clicavel");
+              div.appendChild(el("b", null, nomeDe(l)));
+              var metas = metasDe(l);
               if (metas.length) div.appendChild(el("div", "he-meta", metas.join(" · ")));
-              cx.appendChild(div);
-            }, "Buscar lugar");
+              div.addEventListener("click", function () { detalhe(l); });
+              area.appendChild(div);
+            });
+            if (filtrados.length > 200) {
+              area.appendChild(el("p", "he-meta",
+                "Mostrando 200 de " + filtrados.length + " — refine a busca."));
+            }
+          }
+          function detalhe(l) {
+            caixa.innerHTML = "";
+            botaoVoltarInterno(caixa, "Mapas", lista);
+            caixa.appendChild(el("h3", null, nomeDe(l)));
+            var metas = metasDe(l);
+            if (metas.length) caixa.appendChild(el("p", "he-meta", metas.join(" · ")));
+            if (isFinite(l.lat) && isFinite(l.lng)) {
+              mapaTiles(caixa, [{ lat: l.lat, lng: l.lng, nome: nomeDe(l) }],
+                { zoom: 12 });
+            } else {
+              caixa.appendChild(el("p", null,
+                "Este lugar ainda não tem coordenadas confirmadas no módulo."));
+            }
+            if (l.marcador) caixa.appendChild(el("p", "he-meta", String(l.marcador)));
+            botaoCompartilhar(caixa,
+              { id: "lugar-" + l.id,
+                texto: metas.join(" · ") ||
+                  "Lugar bíblico no mapa da Bíblia Hagah.",
+                selo: l.marcador || "Fonte humana — OpenBible.info (CC BY 4.0)" },
+              nomeDe(l));
+          }
+          busca.addEventListener("input", desenhar);
+          lista();
         });
       },
       "rotas": function (caixa) {
@@ -321,25 +998,48 @@
             if (desc) div.appendChild(el("div", null, String(desc)));
             if (r.marcador) div.appendChild(el("div", "he-meta", String(r.marcador)));
             if (r.nota_incerteza) div.appendChild(el("div", "he-meta", String(r.nota_incerteza)));
-            var paradas = primeiro(r, ["paradas", "pontos", "etapas"]);
+            var paradas = primeiro(r, ["paradas", "pontos", "etapas"]) || [];
+            function refParada(p) {
+              if (typeof p === "string") return p;
+              var nome = primeiro(p, ["nome", "lugar", "titulo"]) || "";
+              var ref = primeiro(p, ["referencia", "ref"]);
+              if (!ref && p.livro && p.capitulo) {
+                ref = nomeLivro(p.livro) + " " + p.capitulo +
+                  (p.versiculo ? ":" + p.versiculo : "");
+              }
+              return ref ? nome + " (" + ref + ")" : nome;
+            }
             if (Array.isArray(paradas) && paradas.length) {
-              var nomes = paradas.map(function (p) {
-                if (typeof p === "string") return p;
-                var nome = primeiro(p, ["nome", "lugar", "titulo"]) || "";
-                var ref = primeiro(p, ["referencia", "ref"]);
-                if (!ref && p.livro && p.capitulo) {
-                  var livro = LIVROS.filter(function (l) { return l[0] === p.livro; })[0];
-                  ref = (livro ? livro[1] : p.livro) + " " + p.capitulo +
-                    (p.versiculo ? ":" + p.versiculo : "");
-                }
-                return ref ? nome + " (" + ref + ")" : nome;
-              }).filter(Boolean);
-              if (nomes.length) div.appendChild(el("div", "he-meta", nomes.join(" → ")));
+              var det = el("details", "he-item");
+              det.appendChild(el("summary", null,
+                "Mapa e " + paradas.length + " paradas"));
+              var corpo = el("div");
+              det.appendChild(corpo);
+              var montado = false;
+              det.addEventListener("toggle", function () {
+                if (!det.open || montado) return;
+                montado = true;
+                mapaTiles(corpo, paradas.map(function (p) {
+                  return { lat: p.lat, lng: p.lng,
+                           nome: primeiro(p, ["nome", "lugar"]) || "" };
+                }), { linha: true });
+                paradas.forEach(function (p, i) {
+                  corpo.appendChild(el("div", "he-meta",
+                    (i + 1) + ". " + refParada(p)));
+                });
+              });
+              div.appendChild(det);
             }
             var refs = primeiro(r, ["referencias", "versiculos"]);
             if (Array.isArray(refs) && refs.length) {
               div.appendChild(el("div", "he-meta", refs.join(" · ")));
             }
+            botaoCompartilhar(div,
+              { id: "rota-" + r.id,
+                texto: [desc, paradas.map(refParada).filter(Boolean).join(" → ")]
+                  .filter(Boolean).join("\n"),
+                selo: r.marcador },
+              primeiro(r, ["nome", "titulo", "id"]));
             cx.appendChild(div);
           });
         });
@@ -347,10 +1047,16 @@
       "linha-tempo": function (caixa) {
         return buscar("linha-tempo.json").then(function (d) {
           var eventos = listaDe(d, ["eventos", "itens", "linha_do_tempo"]);
-          listaComBusca(caixa, eventos,
+          if (d && !Array.isArray(d) && (d.cronologia || d.marcador)) {
+            caixa.appendChild(el("p", "he-meta",
+              [d.marcador, d.cronologia].filter(Boolean).join(" · ")));
+          }
+          var area = el("div");
+          caixa.appendChild(area);
+          listaComBusca(area, eventos,
             function (e) {
-              return [e.titulo, e.nome, e.descricao, e.ano, e.data, e.periodo]
-                .filter(Boolean).join(" ");
+              return [e.titulo, e.nome, e.descricao, e.ano, e.data, e.periodo,
+                      e.ano_rotulo].filter(Boolean).join(" ");
             },
             function (cx, e) {
               var div = el("div", "he-item");
@@ -365,6 +1071,11 @@
               if (e.titulo_marcador) {
                 div.appendChild(el("div", "he-meta", String(e.titulo_marcador)));
               }
+              botaoCompartilhar(div,
+                { id: "evento-" + semAcento(titulo).replace(/[^a-z0-9]+/g, "-"),
+                  texto: [quando, desc, refs].filter(Boolean).join("\n"),
+                  selo: e.titulo_marcador || (d && d.marcador) || "" },
+                String(titulo));
               cx.appendChild(div);
             }, "Buscar evento");
         });
