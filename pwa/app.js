@@ -63,89 +63,154 @@ function registrarDia() {
   return { seq, total: dias.length };
 }
 
-// ---------- Início ----------
+// ---------- Início (ordem do Space) ----------
 async function devocionalDeHoje() {
   const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const mm = String(agora.getMonth() + 1).padStart(2, "0");
   try {
     const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
     const dia = agora.getDate();
-    const lista = (mes.spurgeon || []).filter((d) => d.dia === dia);
-    return { manha: lista.find((d) => d.periodo === "manha"), noite: lista.find((d) => d.periodo === "noite") };
+    const sp = (mes.spurgeon || []).filter((d) => d.dia === dia);
+    const dl = (mes.daily_light || []).filter((d) => d.dia === dia);
+    return {
+      manha: sp.find((d) => d.periodo === "manha"), noite: sp.find((d) => d.periodo === "noite"),
+      luzManha: dl.find((d) => d.periodo === "manha"), luzNoite: dl.find((d) => d.periodo === "noite"),
+      dataLonga: agora.toLocaleDateString("pt-BR", { day: "numeric", month: "long" }),
+      hora: agora.getHours(),
+    };
   } catch { return null; }
 }
-async function renderInicio() {
+async function renderInicio(periodoManual) {
   const meuToken = renderToken;
   const el = $("#aba-inicio");
+  await livros().catch(() => {});
   const { seq, total } = registrarDia();
+  const dias = guarda.get("dias", []);
   const cont = guarda.get("continuar", null);
-  const medalhas = [[7, "🥉 7 dias"], [30, "🥈 30 dias"], [100, "🥇 100 dias"], [365, "👑 1 ano"]]
-    .filter(([n]) => total >= n).map(([, t]) => `<span class="selo">${t}</span>`).join(" ");
+  // semana seg..dom com os dias lidos marcados
+  const hoje = new Date(hojeISO() + "T12:00:00");
+  const segunda = new Date(hoje); segunda.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
+  const letras = ["S", "T", "Q", "Q", "S", "S", "D"];
+  const semana = letras.map((l, i) => {
+    const d = new Date(segunda); d.setDate(segunda.getDate() + i);
+    const iso = d.toLocaleDateString("sv-SE");
+    const lido = dias.includes(iso), ehHoje = iso === hojeISO();
+    return `<span class="dia-semana ${lido ? "lido" : ""} ${ehHoje ? "hoje" : ""}">${l}<i>${lido ? "●" : "○"}</i></span>`;
+  }).join("");
+  const marcos = [1, 2, 3, 7, 14, 30, 60, 90, 180, 365, 730];
+  const ganhas = marcos.filter((n) => total >= n).length;
+  const medalhas = marcos.map((n) =>
+    `<span class="selo ${total >= n ? "" : "apagado"}">${total >= n ? "🏅" : "🔒"} ${n} ${n === 1 ? "dia" : "dias"}</span>`).join(" ");
   el.innerHTML = `
-    <div class="card"><div class="linha"><strong>🔥 ${seq} ${seq === 1 ? "dia" : "dias"} seguidos</strong>
-      <span class="espaco"></span>${medalhas}</div>
-      ${cont ? `<p class="muted">Continuar de onde parou</p>
-      <button id="continuar">${esc(nomeLivro(cont.livro))} ${cont.capitulo} · ${esc(cont.traducao.toUpperCase())}</button>` : ""}
-    </div>
-    <div id="vdia"></div><div id="devocional"></div><div id="avisos-inicio"></div>
-    <div class="card"><h2>Arquivo de devocionais</h2>
+    <div class="card"><strong>🔥 ${seq} ${seq === 1 ? "dia" : "dias"} seguidos</strong>
+      <div class="semana">${semana}</div>
+      <p class="muted">Quebrou a sequência? Recomeça sem culpa.</p></div>
+    ${cont ? `<div class="card"><h2>Continuar de onde parou</h2>
+      <button id="continuar">${esc(nomeLivro(cont.livro))} ${cont.capitulo} · ${esc(cont.traducao.toUpperCase())}</button></div>` : ""}
+    <div class="card"><h2>🏅 Medalhas · ${ganhas} de ${marcos.length}</h2><p>${medalhas}</p></div>
+    <div id="vdia"></div><div id="devocional"></div><div id="luz-diaria"></div><div id="avisos-inicio"></div>
+    <div class="card"><details><summary><strong>Arquivo de devocionais</strong></summary>
       <div class="linha"><input type="date" id="arq-data" style="width:auto">
       <button class="secundario" id="arq-buscar">Abrir</button></div>
-      <div id="arq-resultado"></div></div>`;
+      <div id="arq-resultado"></div></details></div>`;
   if (cont) $("#continuar").onclick = () => abrirVersiculo(cont.livro, cont.capitulo, cont.versiculo || 1, cont.traducao);
-  // versículo do dia (YouVersion via Supabase, cache diário no servidor)
-  if (window.HagahSupabase && HagahSupabase.ativo) {
-    const v = await HagahSupabase.versiculoDoDia().catch(() => null);
-    if (meuToken !== renderToken || abaAtual !== "inicio") return;
-    if (v && (v.texto || v.text)) {
-      $("#vdia").innerHTML = `<div class="card"><h2>Versículo do dia</h2>
-        ${v.imagem_url || v.image_url ? `<img class="capa" src="${esc(v.imagem_url || v.image_url)}" alt="">` : ""}
-        <p class="leitura">${esc(v.texto || v.text)}</p>
-        <p class="muted">${esc(v.referencia || v.reference || "")} · ${esc(v.traducao || "NVI")}</p>
-        <div class="linha"><button class="secundario" id="vd-curtir">❤️ Curtir</button>
-        <button class="secundario" id="vd-compartilhar">Compartilhar imagem</button>
-        <button class="secundario" id="vd-combo">Versículo + devocional</button></div></div>`;
-      $("#vd-curtir").onclick = (e) => { e.target.textContent = "❤️ Curtido"; };
-      $("#vd-compartilhar").onclick = () => HagahCompartilhar.versiculo(v.texto || v.text, v.referencia || v.reference || "");
-      $("#vd-combo").onclick = async () => {
-        const dev = await devocionalDeHoje(); const m = dev && dev.manha;
-        if (m) HagahCompartilhar.combo({ versiculo: v.texto || v.text, referencia: v.referencia || "",
-          titulo: m.titulo, texto: m.texto, autor: m.autor || "Charles Haddon Spurgeon",
-          selo: m.marcador_traducao || "Tradução por IA — sem revisão humana" });
-        else HagahCompartilhar.versiculo(v.texto || v.text, v.referencia || "");
-      };
-    }
-    const avisos = await HagahSupabase.avisos().catch(() => null);
-    const vigentes = (avisos || []).filter((a) => !a.valido_ate || a.valido_ate >= hojeISO());
-    if (vigentes.length) $("#avisos-inicio").innerHTML = vigentes.map((a) =>
-      `<div class="card"><h2>${a.convite ? "✉️ " : "📣 "}${esc(a.titulo)}</h2><p>${esc(a.texto)}</p></div>`).join("");
-  }
-  // devocional nosso (Spurgeon, humano; tradução por IA marcada), recolhido
   const dev = await devocionalDeHoje();
   if (meuToken !== renderToken || abaAtual !== "inicio") return;
-  if (dev) {
-    const manha = dev.manha || dev.morning || dev;
-    const base = (manha.livro || manha.livro_codigo) ? await textoVersiculo("blivre", manha.livro || manha.livro_codigo, manha.capitulo, manha.versiculo_inicio || 1).catch(() => "") : "";
+  const periodo = periodoManual || (dev && dev.hora >= 18 ? "noite" : "manha");
+  const rotulo = periodo === "manha" ? "Manhã" : "Noite";
+  const sp = dev && (periodo === "manha" ? dev.manha : dev.noite);
+  const luz = dev && (periodo === "manha" ? dev.luzManha : dev.luzNoite);
+  const base = sp ? await textoVersiculo("blivre", sp.livro, sp.capitulo, sp.versiculo_inicio || 1).catch(() => "") : "";
+  if (meuToken !== renderToken || abaAtual !== "inicio") return;
+  const chips = `<div class="linha">
+    <button class="secundario ${periodo === "manha" ? "ativo" : ""}" id="per-manha">Manhã</button>
+    <button class="secundario ${periodo === "noite" ? "ativo" : ""}" id="per-noite">Noite</button></div>`;
+  // Versículo do dia (separado): NVI via Supabase quando disponível + base BLIVRE
+  $("#vdia").innerHTML = `<div class="card"><h2>Versículo do dia</h2>${chips}
+    <div id="vdia-nvi"></div>
+    ${base ? `<p class="leitura">${esc(base)}</p>
+      <p class="muted">${esc(sp.referencia || "")} · BLIVRE</p>` : ""}
+    <div class="linha">
+      ${sp ? `<button class="secundario" id="vd-capitulo">Ler o capítulo</button>` : ""}
+      <button class="secundario" id="vd-curtir">❤️ Curtir</button>
+      <button class="secundario" id="vd-comentar">💬 Comentar</button>
+      <button class="secundario" id="vd-compartilhar">Compartilhar</button>
+      <button class="secundario" id="vd-combo">Versículo + devocional</button></div></div>`;
+  $("#per-manha").onclick = () => renderInicio("manha");
+  $("#per-noite").onclick = () => renderInicio("noite");
+  if (sp) $("#vd-capitulo").onclick = () => abrirVersiculo(sp.livro, sp.capitulo, sp.versiculo_inicio || 1, "blivre");
+  $("#vd-curtir").onclick = (e) => { e.target.textContent = "❤️ Curtido"; };
+  $("#vd-comentar").onclick = () => abrirAba("comunidade");
+  let vdiaNvi = null;
+  $("#vd-compartilhar").onclick = () => HagahCompartilhar.versiculo(
+    (vdiaNvi && (vdiaNvi.texto || vdiaNvi.text)) || base,
+    (vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || (sp && sp.referencia) || "");
+  $("#vd-combo").onclick = () => {
+    if (sp) HagahCompartilhar.combo({ versiculo: (vdiaNvi && (vdiaNvi.texto || vdiaNvi.text)) || base,
+      referencia: (vdiaNvi && (vdiaNvi.referencia || vdiaNvi.reference)) || sp.referencia,
+      titulo: sp.titulo, texto: sp.texto, autor: sp.autor || "Charles Haddon Spurgeon",
+      selo: sp.marcador_traducao || "Tradução por IA — sem revisão humana" });
+  };
+  // Devocional Spurgeon recolhido, identificado já recolhido
+  if (sp) {
     $("#devocional").innerHTML = `<div class="card"><h2>Devocional de hoje</h2>
-      ${base ? `<p class="leitura">${esc(base)}</p><p class="muted">${esc(manha.referencia || "")} · BLIVRE</p>` : ""}
-      <button class="secundario" id="dev-abrir">Ler o devocional</button>
+      <p><strong>Charles Spurgeon</strong> · Manhã e Noite · ${esc(dev.dataLonga)} · ${rotulo}</p>
+      <span class="selo">${esc(sp.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
+      ${base ? `<p class="leitura">${esc(base)}</p><p class="muted">${esc(sp.referencia || "")} · BLIVRE</p>` : ""}
+      <div class="linha"><button class="secundario" id="dev-abrir">Ler o devocional</button>
+      <button class="secundario" id="dev-compartilhar">Compartilhar</button>
+      <button class="secundario" id="dev-combo">Versículo + devocional</button></div>
       <div id="dev-texto" hidden>
-        ${manha.titulo || manha.titulo_pt ? `<h3>${esc(manha.titulo || manha.titulo_pt)}</h3>` : ""}
-        <p>${esc(manha.texto || manha.texto_pt || "").replace(/\n+/g, "</p><p>")}</p>
-        <p class="muted">${esc(manha.autor || "Charles Haddon Spurgeon")}</p>
-        <span class="selo">${esc(manha.marcador_traducao || "Tradução por IA — sem revisão humana")}</span>
-        <div class="linha"><button class="secundario" id="dev-compartilhar">Compartilhar devocional</button>
-        <button class="secundario" id="dev-combo">Versículo + devocional</button></div>
+        <p>${esc(sp.texto || "").replace(/\n+/g, "</p><p>")}</p>
+        <p class="muted">${esc(sp.autor || "Charles Haddon Spurgeon")} · ${esc(sp.obra || "Morning and Evening (Manhã e Noite)")}</p>
       </div></div>`;
-    const dadosDev = { titulo: manha.titulo, texto: manha.texto, autor: manha.autor || "Charles Haddon Spurgeon",
-      selo: manha.marcador_traducao || "Tradução por IA — sem revisão humana", referencia: manha.referencia };
+    const dadosDev = { titulo: sp.titulo, texto: sp.texto, autor: sp.autor || "Charles Haddon Spurgeon",
+      selo: sp.marcador_traducao || "Tradução por IA — sem revisão humana", referencia: sp.referencia };
     $("#dev-compartilhar").onclick = () => HagahCompartilhar.devocional(dadosDev);
-    $("#dev-combo").onclick = () => HagahCompartilhar.combo(Object.assign(
-      { versiculo: base, referencia: manha.referencia }, dadosDev));
+    $("#dev-combo").onclick = () => HagahCompartilhar.combo(Object.assign({ versiculo: base }, dadosDev));
     $("#dev-abrir").onclick = (e) => {
       const t = $("#dev-texto"); t.hidden = !t.hidden;
       e.target.textContent = t.hidden ? "Ler o devocional" : "Fechar";
     };
+  }
+  // Luz Diária: versículos encadeados, recolhida
+  if (luz && (luz.referencias || []).length) {
+    $("#luz-diaria").innerHTML = `<div class="card"><h2>Luz Diária · ${rotulo}</h2>
+      <p class="muted">Família Bagster · Daily Light on the Daily Path</p>
+      <button class="secundario" id="luz-abrir">Versículos encadeados (${luz.referencias.length})</button>
+      <div id="luz-texto" hidden></div></div>`;
+    $("#luz-abrir").onclick = async (e) => {
+      const t = $("#luz-texto");
+      if (!t.innerHTML) {
+        const partes = [];
+        for (const r of luz.referencias) {
+          const txt = await textoVersiculo("blivre", r.livro, r.capitulo, r.versiculo_inicio || 1).catch(() => "");
+          partes.push(`<p class="leitura">${esc(txt)}</p><p class="muted">${esc(r.referencia)} · BLIVRE</p>`);
+        }
+        t.innerHTML = partes.join("");
+      }
+      t.hidden = !t.hidden;
+      e.target.textContent = t.hidden ? `Versículos encadeados (${luz.referencias.length})` : "Fechar";
+    };
+  }
+  // Supabase em paralelo: NVI do dia + avisos (não trava o resto)
+  if (window.HagahSupabase && HagahSupabase.ativo) {
+    const [v, avisos] = await Promise.all([
+      HagahSupabase.versiculoDoDia().catch(() => null),
+      HagahSupabase.avisos().catch(() => null),
+    ]);
+    if (meuToken !== renderToken || abaAtual !== "inicio") return;
+    if (v && (v.texto || v.text)) {
+      vdiaNvi = v;
+      const alvo = $("#vdia-nvi");
+      if (alvo) alvo.innerHTML = `
+        ${v.imagem_url || v.image_url ? `<img class="capa" src="${esc(v.imagem_url || v.image_url)}" alt="">` : ""}
+        <p class="leitura">${esc(v.texto || v.text)}</p>
+        <p class="muted">${esc(v.referencia || v.reference || "")} · ${esc(v.traducao || "NVI")}</p>`;
+    }
+    const vigentes = (avisos || []).filter((a) => !a.valido_ate || a.valido_ate >= hojeISO());
+    if (vigentes.length) $("#avisos-inicio").innerHTML = vigentes.map((a) =>
+      `<div class="card"><h2>${a.convite ? "✉️ " : "📣 "}${esc(a.titulo)}</h2><p>${esc(a.texto)}</p></div>`).join("");
   }
   $("#arq-buscar").onclick = async () => {
     const data = $("#arq-data").value; if (!data) return;
@@ -154,8 +219,8 @@ async function renderInicio() {
       const mes = await (await fetch(`dados/devocionais/${mm}.json`)).json();
       const m = (mes.spurgeon || []).find((d) => d.dia === Number(dd) && d.periodo === "manha");
       $("#arq-resultado").innerHTML = m
-        ? `<h3>${esc(m.titulo || m.referencia || "")}</h3><p>${esc(m.texto || m.texto_pt || "")}</p>
-           <p class="muted">${esc(m.autor || "Charles Haddon Spurgeon")}</p>
+        ? `<p><strong>Charles Spurgeon</strong> · ${esc(m.referencia || "")}</p>
+           <p>${esc(m.texto || "")}</p>
            <span class="selo">Tradução por IA — sem revisão humana</span>`
         : "<p>Em breve.</p>";
     } catch { $("#arq-resultado").innerHTML = "<p>Em breve.</p>"; }
