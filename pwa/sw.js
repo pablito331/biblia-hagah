@@ -1,0 +1,87 @@
+// Service worker do Bíblia Hagah (PWA iPhone/Android/desktop).
+// Estratégias:
+// - App shell (HTML/CSS/JS/ícones/manifest): cache-first, atualiza em segundo plano.
+// - Catálogo do Drive e JSON dinâmico (igrejas/avisos/devocionais/trocas):
+//   stale-while-revalidate — abre offline com o último conteúdo e atualiza quando há rede.
+// - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
+//   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
+// - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
+const VERSAO = "hagah-pwa-v1";
+const SHELL = `${VERSAO}-shell`;
+const DINAMICO = `${VERSAO}-dinamico`;
+const MODULOS = `${VERSAO}-modulos`;
+
+const ARQUIVOS_SHELL = [
+  "./", "./index.html", "./app.js", "./estilo.css",
+  "./manifest.webmanifest", "./config.js",
+  "./icons/icon-192.png", "./icons/icon-512.png",
+  "./icons/apple-touch-icon.png", "./icons/icon.svg"
+];
+// Quando a base for empacotada, listar aqui: "./base/blivre.db.gz", "./base/onbv.db.gz"
+const BASE_EMBUTIDA = [];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    await cache.addAll(ARQUIVOS_SHELL.filter(Boolean));
+    if (BASE_EMBUTIDA.length) {
+      const modulos = await caches.open(MODULOS);
+      await modulos.addAll(BASE_EMBUTIDA);
+    }
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    const nomes = await caches.keys();
+    await Promise.all(nomes.filter((n) => !n.startsWith(VERSAO)).map((n) => caches.delete(n)));
+    await self.clients.claim();
+  })());
+});
+
+const ehDinamico = (url) =>
+  /catalogo-mestre|igrejas\.json|avisos\.json|devocionais-aprovados\.json|trocas\.json/.test(url.pathname) ||
+  url.hostname.endsWith("googleapis.com") || url.hostname.endsWith("googleusercontent.com");
+const ehModulo = (url) => url.pathname.endsWith(".db.gz");
+
+self.addEventListener("fetch", (e) => {
+  const { request } = e;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+
+  if (ehModulo(url)) {
+    e.respondWith((async () => {
+      const cache = await caches.open(MODULOS);
+      const guardado = await cache.match(request);
+      if (guardado) return guardado;
+      const resposta = await fetch(request);
+      if (resposta.ok) cache.put(request, resposta.clone());
+      return resposta;
+    })());
+    return;
+  }
+
+  if (ehDinamico(url)) {
+    e.respondWith((async () => {
+      const cache = await caches.open(DINAMICO);
+      const guardado = await cache.match(request);
+      const rede = fetch(request).then((resposta) => {
+        if (resposta.ok) cache.put(request, resposta.clone());
+        return resposta;
+      }).catch(() => guardado);
+      return guardado || rede;
+    })());
+    return;
+  }
+
+  e.respondWith((async () => {
+    const cache = await caches.open(SHELL);
+    const guardado = await cache.match(request, { ignoreSearch: true });
+    const rede = fetch(request).then((resposta) => {
+      if (resposta.ok && url.origin === self.location.origin) cache.put(request, resposta.clone());
+      return resposta;
+    }).catch(() => guardado || cache.match("./index.html"));
+    return guardado || rede;
+  })());
+});
