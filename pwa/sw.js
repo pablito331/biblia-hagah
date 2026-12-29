@@ -6,7 +6,7 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v10";
+const VERSAO = "hagah-pwa-v11";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
@@ -87,10 +87,16 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     const guardado = await cache.match(request, { ignoreSearch: true });
+    // Shell (HTML/JS/CSS/config): rede primeiro. Cache-first aqui fazia o
+    // retorno do login Google rodar o app.js da versão anterior — cada
+    // correção de sessão chegava um login atrasada. Offline, cai no cache.
+    const ehShell = request.mode === "navigate" ||
+      /\.(?:html|js|css|webmanifest)$/.test(url.pathname) ||
+      url.pathname.endsWith("/");
     const rede = fetch(request).then((resposta) => {
       if (resposta.ok && url.origin === self.location.origin) cache.put(request, resposta.clone());
       return resposta;
     }).catch(() => guardado || cache.match("./index.html"));
-    return guardado || rede;
+    return ehShell ? rede : (guardado || rede);
   })());
 });

@@ -67,6 +67,23 @@ function salvarSessao(u, token, extras) {
     expiraEm: extras.expiraEm || antiga.expiraEm || 0,
   });
 }
+// Usuário do Auth ≠ linha em perfis: sem gatilho no banco, quem entra
+// (Google ou email) precisa criar a própria linha, senão Comunidade e
+// papéis não enxergam a pessoa. Só o id sobe — nome/foto ficam no aparelho.
+let perfilGarantidoPara = "";
+function garantirPerfil(u, token) {
+  const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
+  if (!u || !u.id || !token || !cfg.url || !cfg.anonKey) return;
+  if (perfilGarantidoPara === u.id) return;
+  perfilGarantidoPara = u.id;
+  fetch(cfg.url.replace(/\/$/, "") + "/rest/v1/perfis", {
+    method: "POST",
+    headers: { apikey: cfg.anonKey, Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify({ id: u.id }),
+  }).catch(() => { perfilGarantidoPara = ""; });
+}
 function expiraEmDe(dados) {
   if (!dados) return 0;
   if (dados.expires_at) return Number(dados.expires_at) * 1000;
@@ -147,6 +164,7 @@ function completarSessao() {
           const u = r.ok ? await r.json().catch(() => null) : null;
           if (!u || !u.id) return false;
           salvarSessao(u, atual.token);
+          garantirPerfil(u, atual.token);
           montarAbas(); atualizarBotaoPerfil();
           if (abaAtual === "perfil") renderPerfil();
           return true;
@@ -679,6 +697,7 @@ async function renderPerfil() {
     if (r.ok && dados.access_token) {
       salvarSessao(dados.user || {}, dados.access_token,
         { refresh: dados.refresh_token || "", expiraEm: expiraEmDe(dados) });
+      garantirPerfil(dados.user, dados.access_token);
       montarAbas(); atualizarBotaoPerfil(); renderPerfil();
     } else if (r.ok) $("#login-estado").textContent =
       "Conta criada. Confira seu email para confirmar e depois entre.";
@@ -698,14 +717,47 @@ async function renderPerfil() {
   };
 }
 
-// retorno do login Google (token ou erro no fragmento)
-if (location.hash.includes("error=") || location.hash.includes("error_description=")) {
-  const p = new URLSearchParams(location.hash.slice(1));
+// retorno do login Google (token/erro no fragmento ou código na query)
+let retornoLogin = false;
+const paramsRetorno = new URLSearchParams(location.search);
+if (location.hash.includes("error=") || location.hash.includes("error_description=") ||
+    paramsRetorno.has("error") || paramsRetorno.has("error_description")) {
+  const p = location.hash.includes("error")
+    ? new URLSearchParams(location.hash.slice(1)) : paramsRetorno;
   try { sessionStorage.setItem("hagah-login-erro",
     p.get("error_description") || p.get("error") || "Não foi possível entrar com Google."); } catch {}
   history.replaceState(null, "", location.pathname);
+  retornoLogin = true; // abre no Perfil mostrando o erro, sem sumir com ele
 }
-let retornoLogin = false;
+if (paramsRetorno.has("code")) {
+  // Fluxo PKCE: troca o código pela sessão (o verificador, se houver,
+  // foi guardado antes de sair para o Google).
+  retornoLogin = true;
+  const codigo = paramsRetorno.get("code");
+  history.replaceState(null, "", location.pathname);
+  const cfgP = (window.HAGAH_CONFIG || {}).supabase || {};
+  if (cfgP.url && cfgP.anonKey && codigo) {
+    fetch(cfgP.url.replace(/\/$/, "") + "/auth/v1/token?grant_type=pkce", {
+      method: "POST",
+      headers: { apikey: cfgP.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ auth_code: codigo,
+        code_verifier: sessionStorage.getItem("hagah-pkce-verifier") || undefined }) })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.access_token) throw new Error(d.msg || d.message || "pkce");
+        salvarSessao(d.user || {}, d.access_token,
+          { refresh: d.refresh_token || "", expiraEm: expiraEmDe(d) });
+        garantirPerfil(d.user, d.access_token);
+        montarAbas(); atualizarBotaoPerfil();
+        if (abaAtual === "perfil") renderPerfil();
+      })
+      .catch(() => {
+        try { sessionStorage.setItem("hagah-login-erro",
+          "Não foi possível concluir o login com Google. Tente de novo."); } catch {}
+        if (abaAtual === "perfil") renderPerfil();
+      });
+  }
+}
 if (location.hash.includes("access_token=")) {
   retornoLogin = true;
   const p = new URLSearchParams(location.hash.slice(1));
@@ -719,7 +771,7 @@ if (location.hash.includes("access_token=")) {
     fetch(cfgG.url.replace(/\/$/, "") + "/auth/v1/user", {
       headers: { apikey: cfgG.anonKey, Authorization: "Bearer " + token } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((u) => { if (u && u.id) { salvarSessao(u, token); montarAbas(); atualizarBotaoPerfil(); if (abaAtual === "perfil") renderPerfil(); } })
+      .then((u) => { if (u && u.id) { salvarSessao(u, token); garantirPerfil(u, token); montarAbas(); atualizarBotaoPerfil(); if (abaAtual === "perfil") renderPerfil(); } })
       .catch(() => {});
   }
 }
