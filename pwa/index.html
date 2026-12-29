@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bíblia Hagah</title>
+<meta name="description" content="Bíblia para a igreja: leitura, original, estudos, devocionais humanos e comunidade.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#556b2f">
+<!-- iPhone / Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hagah">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <img src="icons/icon.svg" alt="" width="44" height="44">
+  <div><h1>Bíblia Hagah</h1><p>הגה · meditar na Palavra</p></div>
+</header>
+
+<main>
+  <section id="instalar" hidden>
+    <h2>Instalar no iPhone</h2>
+    <ol>
+      <li>Toque em <strong>Compartilhar</strong> no Safari (quadrado com seta para cima).</li>
+      <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+      <li>Toque em <strong>Adicionar</strong>. O Hagah abre como aplicativo, com ícone próprio.</li>
+    </ol>
+    <button id="instalar-botao" hidden>Instalar aplicativo</button>
+  </section>
+
+  <section>
+    <h2>Hoje</h2>
+    <div id="hoje"><p>Carregando…</p></div>
+  </section>
+
+  <section>
+    <h2>Biblioteca</h2>
+    <p id="biblioteca-estado">Verificando o catálogo…</p>
+    <ul id="biblioteca"></ul>
+  </section>
+
+  <section>
+    <h2>Igrejas</h2>
+    <div id="igrejas"><p>Carregando…</p></div>
+  </section>
+</main>
+
+<nav aria-label="Abas">
+  <span>Início</span><span>Bíblia</span><span>Planos</span><span>Estudo</span><span>Comunidade</span>
+</nav>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
