@@ -1,0 +1,13 @@
+plugins { id "com.android.application" }
+android {
+    namespace "br.hagah.app"
+    compileSdk 34
+    defaultConfig {
+        applicationId "br.hagah.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0"
+    }
+    buildTypes { debug { minifyEnabled false } }
+}
