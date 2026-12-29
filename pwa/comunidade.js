@@ -1001,6 +1001,10 @@
       if (anterior) ctx.vinculos[anterior] = "seguidor";
       ctx.vinculos[igreja.id] = "membro";
       if (ctx.meuPerfil) ctx.meuPerfil.igreja_id = igreja.id;
+      var perfilLocal = lerJSON("hagah_perfil", {});
+      perfilLocal.igreja = igreja.nome; perfilLocal.igrejaId = igreja.id;
+      if (!perfilLocal.cidade && igreja.cidade) perfilLocal.cidade = igreja.cidade;
+      gravarJSON("hagah_perfil", perfilLocal);
       depoisDeVinculo(ctx, redesenhar, igreja.nome + " agora é sua igreja.");
     }).catch(function () {
       if (ctx.vivo()) status.textContent = "Não consegui guardar agora. Tente de novo.";

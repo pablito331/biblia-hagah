@@ -618,8 +618,11 @@ async function renderPerfil() {
         <button class="secundario" id="entrar-google">Entrar com Google</button></div>
         <p class="muted" id="login-estado">${esc(sessionStorage.getItem("hagah-login-erro") || "Sem conta, tudo fica guardado neste aparelho.")}</p>`}
       <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || (sessao && sessao.nome) || "")}"></label>
-      <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade"></label>
-      <label>Igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}"></label>
+      <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade" list="perfil-cidades" autocomplete="off"></label>
+      <datalist id="perfil-cidades"></datalist>
+      <label>Minha igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}" placeholder="Digite para buscar nas cadastradas" autocomplete="off"></label>
+      <div id="perfil-igrejas-sugestoes"></div>
+      <p class="muted" id="perfil-estado"></p>
       <button id="perfil-salvar">Salvar perfil</button></div>
     <div class="card"><h2>Personalização</h2>
       <label>Tema<select id="pers-tema">
@@ -647,8 +650,94 @@ async function renderPerfil() {
       Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
   ligarFallbackFoto($("#aba-perfil"));
   completarSessao();
-  $("#perfil-salvar").onclick = () => {
-    guarda.set("perfil", { nome: $("#perfil-nome").value, cidade: $("#perfil-cidade").value, igreja: $("#perfil-igreja").value });
+  // Igrejas cadastradas: sugestões pela cidade digitada; escolher aqui
+  // sincroniza com a conta (perfis.igreja_id + vínculo membro), igual à lupa.
+  let igrejasCadastradas = [];
+  let igrejaEscolhidaId = perfil.igrejaId || "";
+  const semAcentoP = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const desenharSugestoes = () => {
+    const caixa = $("#perfil-igrejas-sugestoes"); if (!caixa) return;
+    const cidade = semAcentoP($("#perfil-cidade").value.trim());
+    const busca = semAcentoP($("#perfil-igreja").value.trim());
+    const lista = igrejasCadastradas.filter((i) =>
+      (!cidade || semAcentoP(i.cidade).includes(cidade) || cidade.includes(semAcentoP(i.cidade))) &&
+      (!busca || semAcentoP([i.nome, i.denominacao, i.detalhes].filter(Boolean).join(" ")).includes(busca)));
+    caixa.innerHTML = lista.length
+      ? `<p class="muted">Igrejas cadastradas${cidade ? " em " + esc($("#perfil-cidade").value) : ""}:</p>` +
+        lista.map((i) => `<button type="button" class="secundario" data-igreja-id="${esc(i.id)}" style="display:block;width:100%;text-align:left;margin:4px 0">${igrejaEscolhidaId === i.id ? "✓ " : ""}${esc(i.nome)} <span class="muted">${esc([i.cidade, i.estado].filter(Boolean).join("/"))}</span></button>`).join("")
+      : (igrejasCadastradas.length ? `<p class="muted">Nenhuma igreja cadastrada nessa cidade ainda.</p>` : "");
+    caixa.querySelectorAll("[data-igreja-id]").forEach((b) => b.onclick = () => {
+      const i = igrejasCadastradas.find((x) => x.id === b.dataset.igrejaId);
+      if (!i) return;
+      igrejaEscolhidaId = i.id;
+      $("#perfil-igreja").value = i.nome;
+      if (!$("#perfil-cidade").value) $("#perfil-cidade").value = i.cidade || "";
+      desenharSugestoes();
+    });
+  };
+  $("#perfil-cidade").addEventListener("input", desenharSugestoes);
+  $("#perfil-igreja").addEventListener("input", () => {
+    const v = $("#perfil-igreja").value.trim();
+    const achada = igrejasCadastradas.find((i) => semAcentoP(i.nome) === semAcentoP(v));
+    igrejaEscolhidaId = achada ? achada.id : "";
+    desenharSugestoes();
+  });
+  if (window.HagahSupabase && HagahSupabase.igrejas) {
+    HagahSupabase.igrejas().then(async (lista) => {
+      igrejasCadastradas = Array.isArray(lista) ? lista : [];
+      const dl = $("#perfil-cidades");
+      if (dl) dl.innerHTML = [...new Set(igrejasCadastradas.map((i) => i.cidade).filter(Boolean))]
+        .sort().map((c) => `<option value="${esc(c)}">`).join("");
+      // Puxa da conta: minha igreja marcada na lupa/Comunidade aparece aqui.
+      if (sessao && HagahSupabase.rest) {
+        const r = await HagahSupabase.rest("GET",
+          "/rest/v1/perfis?select=nome,cidade,igreja_id&id=eq." + encodeURIComponent(sessao.id));
+        const meu = r.ok && r.dados && r.dados[0];
+        if (meu) {
+          if (meu.cidade && !$("#perfil-cidade").value) $("#perfil-cidade").value = meu.cidade;
+          if (meu.igreja_id) {
+            igrejaEscolhidaId = meu.igreja_id;
+            const i = igrejasCadastradas.find((x) => x.id === meu.igreja_id);
+            if (i) $("#perfil-igreja").value = i.nome;
+          }
+        }
+      }
+      desenharSugestoes();
+    }).catch(() => {});
+  }
+  $("#perfil-salvar").onclick = async () => {
+    const dados = { nome: $("#perfil-nome").value, cidade: $("#perfil-cidade").value,
+      igreja: $("#perfil-igreja").value, igrejaId: igrejaEscolhidaId };
+    guarda.set("perfil", dados);
+    const estado = $("#perfil-estado");
+    if (!sessao || !window.HagahSupabase || !HagahSupabase.rest) {
+      if (estado) estado.textContent = "Perfil guardado neste aparelho. Entre para sincronizar com a conta.";
+      return;
+    }
+    try {
+      await HagahSupabase.rest("POST", "/rest/v1/perfis?on_conflict=id",
+        { id: sessao.id }, { prefer: "resolution=ignore-duplicates,return=minimal" });
+      if (igrejaEscolhidaId) {
+        // Anterior vira seguida; nova vira membro — mesmo desenho da lupa.
+        await HagahSupabase.rest("PATCH",
+          "/rest/v1/vinculos_igreja?perfil_id=eq." + encodeURIComponent(sessao.id) +
+          "&tipo=eq.membro&igreja_id=neq." + encodeURIComponent(igrejaEscolhidaId),
+          { tipo: "seguidor" }, { prefer: "return=minimal" });
+        await HagahSupabase.rest("POST", "/rest/v1/vinculos_igreja?on_conflict=perfil_id,igreja_id",
+          { perfil_id: sessao.id, igreja_id: igrejaEscolhidaId, tipo: "membro" },
+          { prefer: "resolution=merge-duplicates,return=minimal" });
+      }
+      const r = await HagahSupabase.rest("PATCH",
+        "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
+        { nome: dados.nome || null, cidade: dados.cidade || null,
+          igreja_id: igrejaEscolhidaId || null },
+        { prefer: "return=minimal" });
+      if (estado) estado.textContent = r.ok
+        ? "Perfil salvo e sincronizado com a conta."
+        : "Guardado neste aparelho; não consegui sincronizar agora.";
+    } catch {
+      if (estado) estado.textContent = "Guardado neste aparelho; não consegui sincronizar agora.";
+    }
   };
   const salvarPers = () => {
     guarda.set("personalizacao", { tema: $("#pers-tema").value, cor: $("#pers-cor").value,
