@@ -26,6 +26,8 @@ jobs:
           DRIVE_AVISOS_ID: ${{ secrets.DRIVE_AVISOS_ID }}
           DRIVE_DEVOCIONAIS_APROVADOS_ID: ${{ secrets.DRIVE_DEVOCIONAIS_APROVADOS_ID }}
           DRIVE_TROCAS_ID: ${{ secrets.DRIVE_TROCAS_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           cat > pwa/config.js <<EOF
           window.HAGAH_CONFIG = {
@@ -36,7 +38,8 @@ jobs:
               devocionaisAprovadosId: "$DRIVE_DEVOCIONAIS_APROVADOS_ID",
               trocasId: "$DRIVE_TROCAS_ID"
             },
-            baseEmbutida: ["blivre", "onbv"]
+            baseEmbutida: ["blivre", "onbv"],
+            supabase: { url: "$SUPABASE_URL", anonKey: "$SUPABASE_ANON_KEY" }
           };
           EOF
       - name: Gerar ícones PNG a partir do SVG (binários fora do repo)
