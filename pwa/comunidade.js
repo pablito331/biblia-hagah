@@ -693,7 +693,128 @@
       });
   }
 
-  // ---------- igrejas por cidade ----------
+
+  // ---------- página da igreja ----------
+  function paginaIgreja(ctx, corpo, igreja, voltar) {
+    corpo.innerHTML = "";
+    corpo.appendChild(botao("‹ Voltar às igrejas", "secundario", voltar));
+    corpo.appendChild(el("h3", null, igreja.nome || ""));
+    var meta = [[igreja.cidade, igreja.estado].filter(Boolean).join("/"),
+      igreja.denominacao, igreja.endereco].filter(Boolean).join(" · ");
+    if (meta) corpo.appendChild(el("p", "muted", meta));
+    if (igreja.detalhes) corpo.appendChild(el("p", null, igreja.detalhes));
+
+    // Redes sociais cadastradas nos detalhes: links oficiais; postagens
+    // só por embed oficial quando houver URL de página/post cadastrada.
+    var det = String(igreja.detalhes || "");
+    var redes = el("div", "hc-acoes");
+    var handles = det.match(/@[A-Za-z0-9._]+/g) || [];
+    handles.filter(function (h, i) { return handles.indexOf(h) === i; })
+      .forEach(function (h) {
+        var a = el("a", "secundario", "Instagram " + h);
+        a.href = "https://www.instagram.com/" + h.slice(1) + "/";
+        a.target = "_blank"; a.rel = "noopener";
+        redes.appendChild(a);
+      });
+    var fbUrl = (det.match(/https?:\/\/(www\.)?facebook\.com\/[^\s)]+/) || [])[0];
+    var fbNome = (det.match(/Facebook:\s*([^.]+)/) || [])[1];
+    if (fbUrl) {
+      var af = el("a", "secundario", "Facebook");
+      af.href = fbUrl; af.target = "_blank"; af.rel = "noopener";
+      redes.appendChild(af);
+    } else if (fbNome) {
+      redes.appendChild(el("span", "muted", "Facebook: " + fbNome.trim()));
+    }
+    if (redes.childNodes.length) {
+      corpo.appendChild(el("h4", null, "Redes sociais"));
+      corpo.appendChild(redes);
+    }
+    var igPost = (det.match(/https?:\/\/(www\.)?instagram\.com\/(p|reel)\/[^\s)]+/) || [])[0];
+    if (igPost) {
+      var bq = el("blockquote", "instagram-media");
+      bq.setAttribute("data-instgrm-permalink", igPost);
+      corpo.appendChild(bq);
+      var sc = document.createElement("script");
+      sc.src = "https://www.instagram.com/embed.js"; sc.async = true;
+      corpo.appendChild(sc);
+    }
+    if (fbUrl) {
+      var ifr = document.createElement("iframe");
+      ifr.src = "https://www.facebook.com/plugins/page.php?href=" +
+        encodeURIComponent(fbUrl) + "&tabs=timeline&width=500&height=600";
+      ifr.width = "100%"; ifr.height = "600"; ifr.loading = "lazy";
+      ifr.setAttribute("title", "Postagens no Facebook");
+      corpo.appendChild(ifr);
+    }
+    if ((handles.length || fbNome) && !igPost && !fbUrl) {
+      corpo.appendChild(el("p", "muted",
+        "As últimas postagens ficam nas redes acima — toque para abrir."));
+    }
+
+    // Coisas públicas postadas no app ligadas a esta igreja.
+    var blocoApp = el("div");
+    blocoApp.appendChild(el("h4", null, "Postado no Hagah"));
+    blocoApp.appendChild(el("p", "muted", "Carregando…"));
+    corpo.appendChild(blocoApp);
+    var hoje = hojeISO();
+    Promise.all([
+      getLista("/rest/v1/avisos?select=titulo,texto,valido_ate,criado_em" +
+        "&igreja_id=eq." + encodeURIComponent(igreja.id) +
+        "&pausado=eq.false&valido_ate=gte." + hoje + "&order=criado_em.desc&limit=10"),
+      getLista("/rest/v1/devocionais?select=titulo,texto,autor_nome,valido_de,valido_ate" +
+        "&igreja_id=eq." + encodeURIComponent(igreja.id) +
+        "&status=eq.aprovado&order=valido_de.desc&limit=10"),
+      getLista("/rest/v1/perfis?select=id,nome,mostrar_nome&igreja_id=eq." +
+        encodeURIComponent(igreja.id) + "&limit=100")
+    ]).then(function (r) {
+      if (!ctx.vivo()) return;
+      var avisos = r[0] || [], devocionais = r[1] || [], membros = r[2] || [];
+      var nomes = {};
+      membros.forEach(function (m) { nomes[m.id] = m.mostrar_nome ? m.nome : ""; });
+      var ids = membros.map(function (m) { return m.id; });
+      var comentariosP = ids.length
+        ? getLista("/rest/v1/comentarios_dia?select=perfil_id,texto,criado_em" +
+            "&perfil_id=in.(" + ids.join(",") + ")&removido=eq.false&order=criado_em.desc&limit=10")
+        : Promise.resolve([]);
+      return comentariosP.then(function (comentarios) {
+        if (!ctx.vivo()) return;
+        blocoApp.innerHTML = "";
+        blocoApp.appendChild(el("h4", null, "Postado no Hagah"));
+        var nada = true;
+        avisos.forEach(function (a) {
+          nada = false;
+          var d = el("div", "hc-comentario");
+          var t = el("div");
+          t.appendChild(el("div", "hc-quem", "📣 " + (a.titulo || "Aviso")));
+          t.appendChild(el("div", "hc-texto", a.texto || ""));
+          d.appendChild(t); blocoApp.appendChild(d);
+        });
+        devocionais.forEach(function (dv) {
+          nada = false;
+          var d = el("div", "hc-comentario");
+          var t = el("div");
+          t.appendChild(el("div", "hc-quem", "📖 " + (dv.titulo || "Devocional")));
+          if (dv.autor_nome) t.appendChild(el("div", "hc-detalhe", dv.autor_nome));
+          t.appendChild(el("div", "hc-texto", dv.texto || ""));
+          d.appendChild(t); blocoApp.appendChild(d);
+        });
+        (comentarios || []).forEach(function (c) {
+          nada = false;
+          var d = el("div", "hc-comentario");
+          var t = el("div");
+          t.appendChild(el("div", "hc-quem", nomes[c.perfil_id] || "Membro da igreja"));
+          t.appendChild(el("div", "hc-texto", c.texto || ""));
+          d.appendChild(t); blocoApp.appendChild(d);
+        });
+        if (nada) blocoApp.appendChild(el("p", "muted",
+          "Nada postado no app por esta igreja ainda."));
+      });
+    }).catch(function () {
+      if (ctx.vivo()) blocoApp.appendChild(el("p", "muted", "Em breve."));
+    });
+  }
+
+  // ---------- igrejas (lupa, fora da Comunidade) ----------
   function secaoIgrejas(ctx, secao) {
     secao.innerHTML = "";
     var cartao = el("div", "card");
@@ -782,7 +903,11 @@
         filtradas.forEach(function (igreja) {
           var linha = el("div", "hc-igreja");
           var textos = el("span", "hc-nome");
-          textos.appendChild(el("strong", null, igreja.nome || ""));
+          var nomeBtn = botao(igreja.nome || "", "hc-expandir", function () {
+            paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
+          });
+          nomeBtn.style.fontSize = "17px";
+          textos.appendChild(nomeBtn);
           var meta = [
             [igreja.cidade, igreja.estado].filter(Boolean).join("/"),
             igreja.denominacao, igreja.endereco, igreja.detalhes
@@ -795,6 +920,9 @@
           if (tipo === "membro") linha.appendChild(el("span", "selo", "Minha igreja"));
           else if (tipo === "seguidor") linha.appendChild(el("span", "selo", "Seguindo"));
 
+          linha.appendChild(botao("Abrir página", "secundario", function () {
+            paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
+          }));
           if (ctx.logado) {
             if (tipo !== "membro") {
               linha.appendChild(botao("É minha igreja", "secundario", function () {
