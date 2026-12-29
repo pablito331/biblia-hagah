@@ -56,9 +56,22 @@ function identidadeDaConta(u) {
   const pegar = (...chaves) => { for (const m of metas) for (const c of chaves) if (m[c]) return String(m[c]); return ""; };
   return { nome: pegar("full_name", "name"), foto: fotoSegura(pegar("avatar_url", "picture")) };
 }
-function salvarSessao(u, token) {
+function salvarSessao(u, token, extras) {
   const id = identidadeDaConta(u || {});
-  guarda.set("sessao", { id: u && u.id, email: (u && u.email) || "", token, nome: id.nome, foto: id.foto });
+  const antiga = guarda.get("sessao", null) || {};
+  extras = extras || {};
+  guarda.set("sessao", {
+    id: (u && u.id) || antiga.id, email: (u && u.email) || antiga.email || "", token,
+    nome: id.nome || antiga.nome || "", foto: id.foto || antiga.foto || "",
+    refresh: extras.refresh || antiga.refresh || "",
+    expiraEm: extras.expiraEm || antiga.expiraEm || 0,
+  });
+}
+function expiraEmDe(dados) {
+  if (!dados) return 0;
+  if (dados.expires_at) return Number(dados.expires_at) * 1000;
+  if (dados.expires_in) return Date.now() + Number(dados.expires_in) * 1000;
+  return 0;
 }
 function avatarPerfil(classe) {
   const sessao = guarda.get("sessao", null);
@@ -86,21 +99,59 @@ let sessaoJaTentada = "";
 function completarSessao() {
   const sessao = guarda.get("sessao", null);
   const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
-  if (!sessao || !sessao.token || sessaoJaTentada === sessao.token || (sessao.foto && sessao.nome && sessao.id) || !cfg.url || !cfg.anonKey)
-    return Promise.resolve(false);
+  if (!sessao || !sessao.token || !cfg.url || !cfg.anonKey) return Promise.resolve(false);
+  const vencendo = !sessao.expiraEm || sessao.expiraEm - Date.now() < 5 * 60 * 1000;
+  const incompleta = !(sessao.foto && sessao.nome && sessao.id);
+  if (!vencendo && !incompleta) return Promise.resolve(true);
+  const chaveTentativa = sessao.token + "|" + (sessao.refresh || "");
+  if (sessaoJaTentada === chaveTentativa) return Promise.resolve(false);
   if (!completandoSessao) {
-    sessaoJaTentada = sessao.token;
-    completandoSessao = fetch(cfg.url.replace(/\/$/, "") + "/auth/v1/user", {
-      headers: { apikey: cfg.anonKey, Authorization: "Bearer " + sessao.token } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((u) => {
-        if (!u || !u.id) return false;
-        salvarSessao(u, sessao.token);
+    sessaoJaTentada = chaveTentativa;
+    const base = cfg.url.replace(/\/$/, "");
+    const cab = { apikey: cfg.anonKey, "Content-Type": "application/json" };
+    const renovar = (vencendo && sessao.refresh)
+      ? fetch(base + "/auth/v1/token?grant_type=refresh_token", {
+          method: "POST", headers: cab, body: JSON.stringify({ refresh_token: sessao.refresh }) })
+          .then(async (r) => {
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.access_token) return null;
+            salvarSessao(d.user || {}, d.access_token,
+              { refresh: d.refresh_token || "", expiraEm: expiraEmDe(d) });
+            return guarda.get("sessao", null);
+          }).catch(() => null)
+      : Promise.resolve(sessao);
+    completandoSessao = renovar.then((atual) => {
+      if (!atual || !atual.token) {
+        // Refresh recusado: sessão morreu de verdade — limpa e mostra login.
+        guarda.set("sessao", null);
+        try { sessionStorage.setItem("hagah-login-erro", "Sua sessão expirou. Entre de novo."); } catch {}
+        montarAbas(); atualizarBotaoPerfil();
+        if (abaAtual === "perfil") renderPerfil();
+        return false;
+      }
+      if (atual.foto && atual.nome && atual.id) {
         montarAbas(); atualizarBotaoPerfil();
         if (abaAtual === "perfil") renderPerfil();
         return true;
-      }).catch(() => false)
-      .finally(() => { completandoSessao = null; });
+      }
+      return fetch(base + "/auth/v1/user", {
+        headers: { apikey: cfg.anonKey, Authorization: "Bearer " + atual.token } })
+        .then(async (r) => {
+          if (r.status === 401 && !atual.refresh) {
+            guarda.set("sessao", null);
+            try { sessionStorage.setItem("hagah-login-erro", "Sua sessão expirou. Entre de novo."); } catch {}
+            montarAbas(); atualizarBotaoPerfil();
+            if (abaAtual === "perfil") renderPerfil();
+            return false;
+          }
+          const u = r.ok ? await r.json().catch(() => null) : null;
+          if (!u || !u.id) return false;
+          salvarSessao(u, atual.token);
+          montarAbas(); atualizarBotaoPerfil();
+          if (abaAtual === "perfil") renderPerfil();
+          return true;
+        }).catch(() => false);
+    }).finally(() => { completandoSessao = null; });
   }
   return completandoSessao;
 }
@@ -588,7 +639,13 @@ async function renderPerfil() {
     $("#android-estado").textContent = "Verificando…";
     if (window.HagahAtualizacao) window.HagahAtualizacao.verificar();
   };
-  if (sessao) { $("#sair").onclick = () => { guarda.set("sessao", null); montarAbas(); atualizarBotaoPerfil(); renderPerfil(); }; return; }
+  if (sessao) { $("#sair").onclick = () => {
+      const cfgS = (window.HAGAH_CONFIG || {}).supabase || {};
+      if (cfgS.url && cfgS.anonKey && sessao.token)
+        fetch(cfgS.url.replace(/\/$/, "") + "/auth/v1/logout", { method: "POST",
+          headers: { apikey: cfgS.anonKey, Authorization: "Bearer " + sessao.token } }).catch(() => {});
+      guarda.set("sessao", null); montarAbas(); atualizarBotaoPerfil(); renderPerfil();
+    }; return; }
   const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
   const auth = async (caminho, corpo) => {
     if (!cfg.url || !cfg.anonKey) { $("#login-estado").textContent = "Em breve."; return; }
@@ -597,7 +654,8 @@ async function renderPerfil() {
       body: JSON.stringify(corpo) });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && dados.access_token) {
-      salvarSessao(dados.user || {}, dados.access_token);
+      salvarSessao(dados.user || {}, dados.access_token,
+        { refresh: dados.refresh_token || "", expiraEm: expiraEmDe(dados) });
       montarAbas(); atualizarBotaoPerfil(); renderPerfil();
     } else if (r.ok) $("#login-estado").textContent =
       "Conta criada. Confira seu email para confirmar e depois entre.";
@@ -624,10 +682,13 @@ if (location.hash.includes("error=") || location.hash.includes("error_descriptio
     p.get("error_description") || p.get("error") || "Não foi possível entrar com Google."); } catch {}
   history.replaceState(null, "", location.pathname);
 }
+let retornoLogin = false;
 if (location.hash.includes("access_token=")) {
+  retornoLogin = true;
   const p = new URLSearchParams(location.hash.slice(1));
   const token = p.get("access_token");
-  guarda.set("sessao", { email: "", token });
+  guarda.set("sessao", { email: "", token, refresh: p.get("refresh_token") || "",
+    expiraEm: expiraEmDe({ expires_at: p.get("expires_at"), expires_in: p.get("expires_in") }) });
   history.replaceState(null, "", location.pathname);
   // Completa id/email da sessão (o fragmento só traz o token).
   const cfgG = (window.HAGAH_CONFIG || {}).supabase || {};
@@ -644,7 +705,7 @@ aplicarPersonalizacao();
 montarAbas();
 atualizarBotaoPerfil();
 completarSessao();
-livros().then(() => abrirAba("inicio")).catch(() => { $("#aba-inicio").innerHTML = "<div class='card'><p>Em breve.</p></div>"; });
+livros().then(() => abrirAba(retornoLogin ? "perfil" : "inicio")).catch(() => { $("#aba-inicio").innerHTML = "<div class='card'><p>Em breve.</p></div>"; });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
