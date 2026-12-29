@@ -158,7 +158,15 @@
     return ctx.perfilGarantido;
   }
 
-  // Pessoa pública: nome/cidade/igreja só aparecem se liberados no perfil.
+  // Permissões item a item do Perfil (tudo desligado por padrão):
+  // colunas mostrar_* + mapa leve mapa_personalizacao.permissoes.
+  function permissao(p, chave) {
+    if (!p) return false;
+    if (p[chave] === true) return true;
+    var perm = ((p.mapa_personalizacao || {}).permissoes) || {};
+    return perm[chave] === true;
+  }
+  // Pessoa pública: nome/foto/cidade/igreja só aparecem se liberados.
   function pessoa(ctx, perfilId, perfisPorId) {
     var p = perfisPorId[perfilId] || null;
     var nome = p && p.mostrar_nome ? String(p.nome || "") : "";
@@ -168,7 +176,11 @@
       nomeOculto: Boolean(p && !p.mostrar_nome && p.nome),
       cidade: p && p.mostrar_cidade ? String(p.cidade || "") : "",
       igreja: p && p.mostrar_igreja ? nomeIgreja(ctx, p.igreja_id) : "",
-      foto: p ? httpUrl(p.foto_url) : null,
+      foto: p && permissao(p, "mostrar_foto") ? httpUrl(p.foto_url) : null,
+      anotacoesPublicas: permissao(p, "anotacoes_publicas"),
+      aparecerSugestoes: permissao(p, "aparecer_sugestoes"),
+      compartilharVersiculos: permissao(p, "compartilhar_versiculos"),
+      compartilharComentarios: permissao(p, "compartilhar_comentarios"),
       minhaIgreja: Boolean(ctx.minhaIgrejaId && p && p.igreja_id === ctx.minhaIgrejaId),
       souEu: Boolean(ctx.logado && perfilId === ctx.sessao.id)
     };
@@ -392,6 +404,14 @@
           if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
           textos.appendChild(el("div", "hc-texto", c.texto));
           li.appendChild(textos);
+          if (c.pessoa.compartilharComentarios && window.HagahCompartilhar) {
+            var comp = botao("↗", "hc-fechar", function () {
+              HagahCompartilhar.versiculo(c.texto,
+                nomeExibido(c.pessoa) + " · Comunidade Hagah");
+            });
+            comp.setAttribute("aria-label", "Compartilhar este comentário");
+            li.appendChild(comp);
+          }
           if (c.pessoa.souEu) {
             var apagar = botao("🗑", "hc-fechar", function () { apagarComentario(c.id); });
             apagar.setAttribute("aria-label", "Apagar meu comentário");
@@ -443,7 +463,7 @@
         var listaIds = Object.keys(ids);
         var buscaPerfis = listaIds.length
           ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
-              "mostrar_nome,mostrar_cidade,mostrar_igreja&id=in.(" +
+              "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&id=in.(" +
               listaIds.map(encodeURIComponent).join(",") + ")")
           : Promise.resolve([]);
         return buscaPerfis.then(function (perfis) {
@@ -486,7 +506,7 @@
       caixa.setAttribute("aria-label", "Aviso: curtidas e comentários são públicos");
       caixa.appendChild(el("strong", null, "Curtidas e comentários são públicos"));
       var texto = "Aqui na Comunidade, todo mundo vê quem curtiu e comentou — " +
-        "primeiro quem é da sua igreja. Seu nome, cidade e igreja só aparecem " +
+        "primeiro quem é da sua igreja. Seu nome, foto, cidade e igreja só aparecem " +
         "se você liberou no perfil.";
       if (!ctx.minhaIgrejaId) texto += " Você ainda não escolheu sua igreja — toque na lupa Igrejas.";
       caixa.appendChild(el("p", "muted", texto));
@@ -764,13 +784,17 @@
       getLista("/rest/v1/devocionais?select=titulo,texto,autor_nome,valido_de,valido_ate" +
         "&igreja_id=eq." + encodeURIComponent(igreja.id) +
         "&status=eq.aprovado&order=valido_de.desc&limit=10"),
-      getLista("/rest/v1/perfis?select=id,nome,mostrar_nome&igreja_id=eq." +
+      getLista("/rest/v1/perfis?select=id,nome,mostrar_nome,mapa_personalizacao&igreja_id=eq." +
         encodeURIComponent(igreja.id) + "&limit=100")
     ]).then(function (r) {
       if (!ctx.vivo()) return;
       var avisos = r[0] || [], devocionais = r[1] || [], membros = r[2] || [];
       var nomes = {};
-      membros.forEach(function (m) { nomes[m.id] = m.mostrar_nome ? m.nome : ""; });
+      var publicos = {};
+      membros.forEach(function (m) {
+        nomes[m.id] = (m.mostrar_nome && permissao(m, "aparecer_sugestoes")) ? m.nome : "";
+        publicos[m.id] = permissao(m, "anotacoes_publicas");
+      });
       var ids = membros.map(function (m) { return m.id; });
       var comentariosP = ids.length
         ? getLista("/rest/v1/comentarios_dia?select=perfil_id,texto,criado_em" +
@@ -798,7 +822,8 @@
           t.appendChild(el("div", "hc-texto", dv.texto || ""));
           d.appendChild(t); blocoApp.appendChild(d);
         });
-        (comentarios || []).forEach(function (c) {
+        (comentarios || []).filter(function (c) { return publicos[c.perfil_id]; })
+        .forEach(function (c) {
           nada = false;
           var d = el("div", "hc-comentario");
           var t = el("div");

@@ -602,6 +602,26 @@ function aplicarPersonalizacao() {
   if (p.tamanho) document.documentElement.style.setProperty("--tam-leitura", p.tamanho + "px");
   if (p.fundo) document.body.style.background = p.fundo;
 }
+
+// Permissões do que fica público: item a item, tudo desligado por padrão.
+// Guarda no aparelho e, logado, no mapa leve da conta (mapa_personalizacao)
+// + colunas mostrar_* que já existem; foto só sobe se a pessoa ligar.
+const PERMISSOES = [
+  ["mostrar_nome", "Mostrar meu nome", "Na Comunidade e nas páginas das igrejas."],
+  ["mostrar_foto", "Mostrar minha foto", "Só sobe para a conta se você ligar."],
+  ["mostrar_cidade", "Mostrar minha cidade", "Só o nome da cidade, sem GPS."],
+  ["mostrar_igreja", "Mostrar minha igreja", "A igreja que você escolheu no perfil."],
+  ["anotacoes_publicas", "Anotações públicas", "Outros podem ver anotações/comentários seus nas páginas das igrejas."],
+  ["aparecer_sugestoes", "Aparecer em sugestões", "Para pessoas da mesma igreja/cidade te encontrarem."],
+  ["compartilhar_versiculos", "Compartilhar meus versículos", "Outros podem compartilhar versículos que você postou."],
+  ["compartilhar_comentarios", "Compartilhar meus comentários", "Outros podem compartilhar comentários que você postou."],
+];
+function permissoesAtuais() {
+  const salvas = guarda.get("permissoes", {}) || {};
+  const out = {};
+  PERMISSOES.forEach(([k]) => { out[k] = salvas[k] === true; });
+  return out;
+}
 async function renderPerfil() {
   const perfil = guarda.get("perfil", {});
   const pers = guarda.get("personalizacao", {});
@@ -623,7 +643,16 @@ async function renderPerfil() {
       <label>Minha igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}" placeholder="Digite para buscar nas cadastradas" autocomplete="off"></label>
       <div id="perfil-igrejas-sugestoes"></div>
       <p class="muted" id="perfil-estado"></p>
-      <button id="perfil-salvar">Salvar perfil</button></div>
+            <button id="perfil-salvar">Salvar perfil</button></div>
+    <div class="card"><h2>O que fica público</h2>
+      <p class="muted">Você escolhe item a item. Tudo começa desligado; só aparece o que você ligar.</p>
+      ${PERMISSOES.map(([k, rotulo, ajuda]) => `
+        <label class="linha" style="justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--borda,#ddd)">
+          <span><strong>${rotulo}</strong><br><span class="muted">${ajuda}</span></span>
+          <input type="checkbox" data-permissao="${k}" ${permissoesAtuais()[k] ? "checked" : ""}
+            style="width:26px;height:26px;flex:none" aria-label="${rotulo}">
+        </label>`).join("")}
+      <p class="muted" id="permissoes-estado"></p></div>
     <div class="card"><h2>Personalização</h2>
       <label>Tema<select id="pers-tema">
         ${[["aparelho", "Do aparelho"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, n]) =>
@@ -650,6 +679,64 @@ async function renderPerfil() {
       Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
   ligarFallbackFoto($("#aba-perfil"));
   completarSessao();
+  // Permissões: liga/desliga salva na hora no aparelho e na conta.
+  const salvarPermissoes = async () => {
+    const perm = permissoesAtuais();
+    document.querySelectorAll("[data-permissao]").forEach((c) => { perm[c.dataset.permissao] = c.checked; });
+    guarda.set("permissoes", perm);
+    const estado = $("#permissoes-estado");
+    if (!sessao || !window.HagahSupabase || !HagahSupabase.rest) {
+      if (estado) estado.textContent = "Guardado neste aparelho. Entre para sincronizar com a conta.";
+      return;
+    }
+    try {
+      const atual = await HagahSupabase.rest("GET",
+        "/rest/v1/perfis?select=mapa_personalizacao&id=eq." + encodeURIComponent(sessao.id));
+      const mapa = (atual.ok && atual.dados && atual.dados[0] &&
+        atual.dados[0].mapa_personalizacao) || {};
+      mapa.permissoes = perm;
+      const r = await HagahSupabase.rest("PATCH",
+        "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
+        { mostrar_nome: perm.mostrar_nome, mostrar_cidade: perm.mostrar_cidade,
+          mostrar_igreja: perm.mostrar_igreja, mapa_personalizacao: mapa,
+          foto_url: perm.mostrar_foto ? (sessao.foto || null) : null },
+        { prefer: "return=minimal" });
+      // Colunas novas (migration 0006): tenta, sem quebrar se ainda não existirem.
+      HagahSupabase.rest("PATCH", "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
+        { mostrar_foto: perm.mostrar_foto, anotacoes_publicas: perm.anotacoes_publicas,
+          aparecer_sugestoes: perm.aparecer_sugestoes,
+          compartilhar_versiculos: perm.compartilhar_versiculos,
+          compartilhar_comentarios: perm.compartilhar_comentarios },
+        { prefer: "return=minimal" }).catch(() => {});
+      if (estado) estado.textContent = r.ok
+        ? "Permissões salvas e sincronizadas com a conta."
+        : "Guardado neste aparelho; não consegui sincronizar agora.";
+    } catch {
+      if (estado) estado.textContent = "Guardado neste aparelho; não consegui sincronizar agora.";
+    }
+  };
+  document.querySelectorAll("[data-permissao]").forEach((c) =>
+    c.addEventListener("change", salvarPermissoes));
+  // Puxa da conta ao abrir o Perfil (outro aparelho manda).
+  if (sessao && window.HagahSupabase && HagahSupabase.rest) {
+    HagahSupabase.rest("GET", "/rest/v1/perfis?select=mostrar_nome,mostrar_cidade," +
+      "mostrar_igreja,mapa_personalizacao&id=eq." + encodeURIComponent(sessao.id))
+      .then((r) => {
+        const meu = r.ok && r.dados && r.dados[0];
+        if (!meu) return;
+        const perm = permissoesAtuais();
+        const doMapa = (meu.mapa_personalizacao || {}).permissoes || {};
+        PERMISSOES.forEach(([k]) => { if (k in doMapa) perm[k] = doMapa[k] === true; });
+        perm.mostrar_nome = meu.mostrar_nome === true;
+        perm.mostrar_cidade = meu.mostrar_cidade === true;
+        perm.mostrar_igreja = meu.mostrar_igreja === true;
+        guarda.set("permissoes", perm);
+        document.querySelectorAll("[data-permissao]").forEach((c) => {
+          c.checked = perm[c.dataset.permissao] === true;
+        });
+      }).catch(() => {});
+  }
+
   // Igrejas cadastradas: sugestões pela cidade digitada; escolher aqui
   // sincroniza com a conta (perfis.igreja_id + vínculo membro), igual à lupa.
   let igrejasCadastradas = [];
