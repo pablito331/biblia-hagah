@@ -80,6 +80,8 @@
       ".hc-quem{font-weight:700;font-size:14px}" +
       ".hc-detalhe{font-size:12px;color:var(--muted)}" +
       ".hc-texto{white-space:pre-wrap;margin-top:2px}" +
+      ".hc-curtir-comentario{background:transparent;color:var(--muted);padding:6px 2px;font-weight:600;min-height:36px}" +
+      ".hc-curtir-comentario[aria-pressed='true']{color:var(--verde)}" +
       ".hc-expandir{background:transparent;color:var(--verde);padding:8px 2px;font-weight:600}" +
       ".hc-aviso-publico{border:1px solid var(--verde);border-radius:12px;padding:12px;margin-top:12px}" +
       ".hc-igreja{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--borda)}" +
@@ -170,13 +172,23 @@
   function pessoa(ctx, perfilId, perfisPorId) {
     var p = perfisPorId[perfilId] || null;
     var nome = p && p.mostrar_nome ? String(p.nome || "") : "";
+    var souEu = Boolean(ctx.logado && perfilId === ctx.sessao.id);
+    // Foto: só com a permissão ligada. No próprio comentário, se a conta
+    // ainda não guardou foto_url, usa a foto da sessão (Google) — a
+    // permissão local do aparelho também vale para a própria pessoa.
+    var permLocais = lerJSON("hagah_permissoes", {}) || {};
+    var fotoLiberada = permissao(p, "mostrar_foto") ||
+      (souEu && permLocais.mostrar_foto === true);
+    var foto = fotoLiberada
+      ? httpUrl(p && p.foto_url) || (souEu ? httpUrl(ctx.sessao.foto) : null)
+      : null;
     return {
       id: perfilId,
       nome: nome,
       nomeOculto: Boolean(p && !p.mostrar_nome && p.nome),
       cidade: p && p.mostrar_cidade ? String(p.cidade || "") : "",
       igreja: p && p.mostrar_igreja ? nomeIgreja(ctx, p.igreja_id) : "",
-      foto: p && permissao(p, "mostrar_foto") ? httpUrl(p.foto_url) : null,
+      foto: foto,
       anotacoesPublicas: permissao(p, "anotacoes_publicas"),
       aparecerSugestoes: permissao(p, "aparecer_sugestoes"),
       compartilharVersiculos: permissao(p, "compartilhar_versiculos"),
@@ -194,14 +206,21 @@
     return [p.cidade, p.igreja].filter(Boolean).join(" · ");
   }
   function avatar(p) {
+    var iniciais = (p.nome || "").trim().split(/\s+/).slice(0, 2)
+      .map(function (parte) { return parte[0] || ""; }).join("").toUpperCase();
     if (p.foto) {
       var img = el("img", "hc-avatar");
-      img.src = p.foto;
+      // Foto do Google bloqueia sem isto (era o defeito da foto sumida).
+      img.referrerPolicy = "no-referrer";
+      img.loading = "lazy";
       img.alt = "";
+      img.onerror = function () {
+        var s = el("span", "hc-iniciais", iniciais || "👤");
+        if (img.parentNode) img.parentNode.replaceChild(s, img);
+      };
+      img.src = p.foto;
       return img;
     }
-    var iniciais = p.nome.trim().split(/\s+/).slice(0, 2)
-      .map(function (parte) { return parte[0] || ""; }).join("").toUpperCase();
     return el("span", "hc-iniciais", iniciais || "👤");
   }
 
@@ -317,6 +336,7 @@
 
     var estado = {
       curtidas: [], comentarios: [], perfisPorId: {},
+      curtidasComentarios: {}, // comentario_id -> {total, eu}
       totalCurtidas: 0, totalComentarios: 0, curtido: false,
       verTodasCurtidas: false, verTodosComentarios: false, carregou: false
     };
@@ -403,6 +423,14 @@
           var detalhe = detalheExibido(c.pessoa);
           if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
           textos.appendChild(el("div", "hc-texto", c.texto));
+          var cc = estado.curtidasComentarios[c.id] || { total: 0, eu: false };
+          var btnCC = botao(
+            (cc.eu ? "♥ Curtido" : "♡ Curtir") + (cc.total ? " (" + cc.total + ")" : ""),
+            "hc-curtir-comentario", function () { alternarCurtidaComentario(c.id, btnCC); });
+          btnCC.setAttribute("aria-pressed", cc.eu ? "true" : "false");
+          btnCC.setAttribute("aria-label",
+            (cc.eu ? "Descurtir" : "Curtir") + " o comentário de " + nomeExibido(c.pessoa));
+          textos.appendChild(btnCC);
           li.appendChild(textos);
           if (c.pessoa.compartilharComentarios && window.HagahCompartilhar) {
             var comp = botao("↗", "hc-fechar", function () {
@@ -466,8 +494,23 @@
               "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&id=in.(" +
               listaIds.map(encodeURIComponent).join(",") + ")")
           : Promise.resolve([]);
-        return buscaPerfis.then(function (perfis) {
+        var idsComentarios = comentarios.map(function (c) { return c.id; });
+        var buscaCurtidasComentarios = idsComentarios.length
+          ? getLista("/rest/v1/curtidas_comentarios?select=comentario_id,perfil_id" +
+              "&comentario_id=in.(" + idsComentarios.map(encodeURIComponent).join(",") +
+              ")&limit=5000")
+          : Promise.resolve([]);
+        return Promise.all([buscaPerfis, buscaCurtidasComentarios])
+        .then(function (par) {
+          var perfis = par[0];
           if (!ctx.vivo()) return;
+          estado.curtidasComentarios = {};
+          (par[1] || []).forEach(function (cc) {
+            var reg = estado.curtidasComentarios[cc.comentario_id] ||
+              (estado.curtidasComentarios[cc.comentario_id] = { total: 0, eu: false });
+            reg.total += 1;
+            if (ctx.logado && cc.perfil_id === ctx.sessao.id) reg.eu = true;
+          });
           estado.perfisPorId = {};
           (perfis || []).forEach(function (p) { estado.perfisPorId[p.id] = p; });
           estado.curtidas = ordenar(curtidas.map(function (c) {
@@ -589,6 +632,35 @@
         carregarListas();
       });
     });
+    function alternarCurtidaComentario(comentarioId, btn) {
+      if (!ctx.logado) { semLogin(); return; }
+      var reg = estado.curtidasComentarios[comentarioId] || { total: 0, eu: false };
+      function fazer() {
+        btn.disabled = true;
+        garantirPerfil(ctx).then(function () {
+          if (reg.eu) {
+            return rest("DELETE", "/rest/v1/curtidas_comentarios?comentario_id=eq." +
+              encodeURIComponent(comentarioId) + "&perfil_id=eq." +
+              encodeURIComponent(ctx.sessao.id));
+          }
+          return rest("POST", "/rest/v1/curtidas_comentarios",
+            { comentario_id: comentarioId, perfil_id: ctx.sessao.id });
+        }).then(function (r) {
+          btn.disabled = false;
+          if (!ctx.vivo()) return;
+          if (!r.ok && r.status !== 409) {
+            status.textContent = r.status === 401
+              ? "Entre de novo no Perfil para curtir."
+              : "Não consegui guardar a curtida agora.";
+            return;
+          }
+          status.textContent = "";
+          carregarListas();
+        });
+      }
+      if (!reg.eu && !consentiu()) { pedirConsentimento(fazer); return; }
+      fazer();
+    }
     function apagarComentario(id) {
       rest("DELETE", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(id))
         .then(function (r) {
@@ -784,16 +856,18 @@
       getLista("/rest/v1/devocionais?select=titulo,texto,autor_nome,valido_de,valido_ate" +
         "&igreja_id=eq." + encodeURIComponent(igreja.id) +
         "&status=eq.aprovado&order=valido_de.desc&limit=10"),
-      getLista("/rest/v1/perfis?select=id,nome,mostrar_nome,mapa_personalizacao&igreja_id=eq." +
+      getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mapa_personalizacao&igreja_id=eq." +
         encodeURIComponent(igreja.id) + "&limit=100")
     ]).then(function (r) {
       if (!ctx.vivo()) return;
       var avisos = r[0] || [], devocionais = r[1] || [], membros = r[2] || [];
       var nomes = {};
       var publicos = {};
+      var fotos = {};
       membros.forEach(function (m) {
         nomes[m.id] = (m.mostrar_nome && permissao(m, "aparecer_sugestoes")) ? m.nome : "";
         publicos[m.id] = permissao(m, "anotacoes_publicas");
+        fotos[m.id] = permissao(m, "mostrar_foto") ? httpUrl(m.foto_url) : null;
       });
       var ids = membros.map(function (m) { return m.id; });
       var comentariosP = ids.length
@@ -826,6 +900,8 @@
         .forEach(function (c) {
           nada = false;
           var d = el("div", "hc-comentario");
+          d.appendChild(avatar({ nome: nomes[c.perfil_id] || "",
+            foto: fotos[c.perfil_id] || null }));
           var t = el("div");
           t.appendChild(el("div", "hc-quem", nomes[c.perfil_id] || "Membro da igreja"));
           t.appendChild(el("div", "hc-texto", c.texto || ""));
@@ -1386,6 +1462,89 @@
     });
   }
 
+  // ---------- pessoas para seguir (só quem já usa e liberou) ----------
+  // Sem importar contatos: sugere apenas perfis do Hagah que ligaram
+  // "Aparecer em sugestões" e "Mostrar meu nome", mesma igreja primeiro,
+  // depois mesma cidade. Seguir grava em conexoes (migration 0008).
+  function secaoSugestoes(ctx, secao) {
+    if (!ctx.logado) return;
+    Promise.all([
+      getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
+        "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&limit=300"),
+      getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq." +
+        encodeURIComponent(ctx.sessao.id))
+    ]).then(function (r) {
+      if (!ctx.vivo()) return;
+      var perfis = r[0] || [];
+      var seguindo = {};
+      (r[1] || []).forEach(function (c) { seguindo[c.seguido_id] = true; });
+      var minhaCidade = ctx.meuPerfil && ctx.meuPerfil.cidade
+        ? semAcento(ctx.meuPerfil.cidade) : "";
+      var sugestoes = perfis.filter(function (p) {
+        return p.id !== ctx.sessao.id && p.mostrar_nome && p.nome &&
+          permissao(p, "aparecer_sugestoes");
+      }).map(function (p) {
+        var mesmaIgreja = Boolean(ctx.minhaIgrejaId && p.igreja_id === ctx.minhaIgrejaId);
+        var mesmaCidade = Boolean(minhaCidade && p.cidade &&
+          semAcento(p.cidade) === minhaCidade);
+        return { perfil: p, mesmaIgreja: mesmaIgreja, mesmaCidade: mesmaCidade };
+      }).filter(function (s) { return s.mesmaIgreja || s.mesmaCidade; })
+        .sort(function (a, b) {
+          return (a.mesmaIgreja ? 0 : 1) - (b.mesmaIgreja ? 0 : 1);
+        }).slice(0, 20);
+      if (!sugestoes.length) return; // sem sugestão, a seção some
+      var cartao = el("div", "card");
+      cartao.appendChild(el("h2", null, "Pessoas para seguir"));
+      cartao.appendChild(el("p", "muted",
+        "Gente da sua igreja e da sua cidade que já usa o Hagah e liberou aparecer aqui."));
+      var status = el("p", "muted", "");
+      status.setAttribute("role", "status");
+      var lista = el("ul", "hc-comentarios");
+      sugestoes.forEach(function (s) {
+        var p = s.perfil;
+        var pessoaS = pessoa(ctx, p.id, (function () {
+          var m = {}; m[p.id] = p; return m;
+        })());
+        var li = el("li", "hc-comentario");
+        li.appendChild(avatar(pessoaS));
+        var textos = el("span");
+        textos.style.flex = "1"; textos.style.minWidth = "0";
+        textos.appendChild(el("span", "hc-quem", p.nome));
+        var detalhe = detalheExibido(pessoaS);
+        if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
+        li.appendChild(textos);
+        var btn = botao(seguindo[p.id] ? "Seguindo" : "Seguir",
+          seguindo[p.id] ? "secundario" : null, function () {
+            btn.disabled = true;
+            garantirPerfil(ctx).then(function () {
+              if (seguindo[p.id]) {
+                return rest("DELETE", "/rest/v1/conexoes?seguidor_id=eq." +
+                  encodeURIComponent(ctx.sessao.id) + "&seguido_id=eq." +
+                  encodeURIComponent(p.id));
+              }
+              return rest("POST", "/rest/v1/conexoes",
+                { seguidor_id: ctx.sessao.id, seguido_id: p.id });
+            }).then(function (resp) {
+              btn.disabled = false;
+              if (!ctx.vivo()) return;
+              if (!resp.ok && resp.status !== 409) {
+                status.textContent = "Não consegui guardar agora. Tente de novo.";
+                return;
+              }
+              seguindo[p.id] = !seguindo[p.id];
+              btn.textContent = seguindo[p.id] ? "Seguindo" : "Seguir";
+              status.textContent = "";
+            });
+          });
+        li.appendChild(btn);
+        lista.appendChild(li);
+      });
+      cartao.appendChild(lista);
+      cartao.appendChild(status);
+      secao.appendChild(cartao);
+    }).catch(function () { /* sem dado: seção some, sem mock */ });
+  }
+
   // Comunidade: versículo do dia e interação (igrejas moram na lupa).
   function HagahComunidade(raiz) {
     if (!raiz) return;
@@ -1395,14 +1554,17 @@
     raiz.innerHTML = "";
     var secaoVersiculo = el("div");
     var secaoAvisosEl = el("div");
+    var secaoSugestoesEl = el("div");
     var secaoDevocionalEl = el("div");
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
+    raiz.appendChild(secaoSugestoesEl);
     raiz.appendChild(secaoDevocionalEl);
     carregarBase(ctx, function () {
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
       secaoAvisos(ctx, secaoAvisosEl);
+      secaoSugestoes(ctx, secaoSugestoesEl);
     });
   }
 

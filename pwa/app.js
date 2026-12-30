@@ -635,7 +635,9 @@ async function renderPerfil() {
         <label>Senha<input id="login-senha" type="password" autocomplete="current-password"></label>
         <div class="linha"><button id="entrar">Entrar</button>
         <button class="secundario" id="criar-conta">Criar conta</button>
-        <button class="secundario" id="entrar-google">Entrar com Google</button></div>
+        <button class="secundario" id="entrar-google">Entrar com Google</button>
+        <button class="secundario" id="entrar-facebook">Entrar com Facebook</button>
+        <button class="secundario" id="entrar-instagram">Entrar com Instagram</button></div>
         <p class="muted" id="login-estado">${esc(sessionStorage.getItem("hagah-login-erro") || "Sem conta, tudo fica guardado neste aparelho.")}</p>`}
       <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || (sessao && sessao.nome) || "")}"></label>
       <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade" list="perfil-cidades" autocomplete="off"></label>
@@ -690,6 +692,10 @@ async function renderPerfil() {
       return;
     }
     try {
+      // Foto do Google pode ainda não estar na sessão: completa antes de
+      // salvar, senão foto_url sobe vazio e a foto some dos comentários.
+      await completarSessao();
+      const sessaoAtual = guarda.get("sessao", null) || sessao;
       const atual = await HagahSupabase.rest("GET",
         "/rest/v1/perfis?select=mapa_personalizacao&id=eq." + encodeURIComponent(sessao.id));
       const mapa = (atual.ok && atual.dados && atual.dados[0] &&
@@ -699,7 +705,7 @@ async function renderPerfil() {
         "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
         { mostrar_nome: perm.mostrar_nome, mostrar_cidade: perm.mostrar_cidade,
           mostrar_igreja: perm.mostrar_igreja, mapa_personalizacao: mapa,
-          foto_url: perm.mostrar_foto ? (sessao.foto || null) : null },
+          foto_url: perm.mostrar_foto ? (sessaoAtual.foto || null) : null },
         { prefer: "return=minimal" });
       // Colunas novas (migration 0006): tenta, sem quebrar se ainda não existirem.
       HagahSupabase.rest("PATCH", "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
@@ -885,13 +891,23 @@ async function renderPerfil() {
     { email: $("#login-email").value, password: $("#login-senha").value });
   $("#criar-conta").onclick = () => auth("/auth/v1/signup",
     { email: $("#login-email").value, password: $("#login-senha").value });
-  $("#entrar-google").onclick = () => {
+  const entrarComProvedor = (provedor) => {
     if (!cfg.url) { $("#login-estado").textContent = "Em breve."; return; }
     // URL canônica do PWA: precisa bater com Site URL/Redirect URLs do Supabase,
     // sem index.html, query ou fragmento da tela atual.
     const retorno = new URL("./", location.href).href;
     location.href = cfg.url.replace(/\/$/, "") +
-      "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(retorno);
+      "/auth/v1/authorize?provider=" + provedor +
+      "&redirect_to=" + encodeURIComponent(retorno);
+  };
+  $("#entrar-google").onclick = () => entrarComProvedor("google");
+  // Facebook: provedor nativo do Supabase Auth; funciona ao ligar o
+  // provedor no painel com o app da Meta (mesmo retorno do Google).
+  $("#entrar-facebook").onclick = () => entrarComProvedor("facebook");
+  // Instagram: o Supabase não tem provedor Instagram e a Meta exige app
+  // próprio aprovado; sem esse cadastro, não inventa login.
+  $("#entrar-instagram").onclick = () => {
+    $("#login-estado").textContent = "Em breve.";
   };
 }
 
