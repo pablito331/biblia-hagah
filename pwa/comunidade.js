@@ -1545,6 +1545,185 @@
     }).catch(function () { /* sem dado: seção some, sem mock */ });
   }
 
+  // ---------- pesquisa na Comunidade: igrejas e pessoas ----------
+  // Pessoas só aparecem se ligaram "Mostrar meu nome" e "Aparecer em
+  // sugestões"; foto/cidade/igreja só se liberados item a item.
+  function secaoBusca(ctx, secao) {
+    var cartao = el("div", "card");
+    cartao.appendChild(el("h2", null, "🔍 Pesquisar"));
+    var corpo = el("div");
+    cartao.appendChild(corpo);
+    secao.appendChild(cartao);
+
+    var busca = el("input");
+    busca.type = "search";
+    busca.placeholder = "Igreja, pessoa, cidade…";
+    busca.setAttribute("aria-label", "Pesquisar igreja ou pessoa na Comunidade");
+    busca.autocomplete = "off";
+    var linha = el("div", "hc-acoes");
+    linha.appendChild(busca);
+    var btnLimpar = botao("Limpar ✕", "secundario", function () {
+      busca.value = ""; desenhar(); busca.focus();
+    });
+    btnLimpar.hidden = true;
+    linha.appendChild(btnLimpar);
+    corpo.appendChild(linha);
+    var resultados = el("div");
+    corpo.appendChild(resultados);
+    var status = el("p", "muted", "");
+    status.setAttribute("role", "status");
+    corpo.appendChild(status);
+
+    var perfisCache = null;   // null = não buscou ainda
+    var seguindoCache = {};
+    function carregarPessoas() {
+      if (perfisCache) return Promise.resolve();
+      return Promise.all([
+        getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
+          "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&limit=300"),
+        ctx.logado
+          ? getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq." +
+              encodeURIComponent(ctx.sessao.id))
+          : Promise.resolve([])
+      ]).then(function (r) {
+        perfisCache = (r[0] || []).filter(function (p) {
+          return p.mostrar_nome && p.nome && permissao(p, "aparecer_sugestoes") &&
+            !(ctx.logado && p.id === ctx.sessao.id);
+        });
+        (r[1] || []).forEach(function (c) { seguindoCache[c.seguido_id] = true; });
+      });
+    }
+    function botaoSeguirPessoa(p) {
+      var btn = botao(seguindoCache[p.id] ? "Seguindo" : "Seguir",
+        seguindoCache[p.id] ? "secundario" : null, function () {
+          if (!ctx.logado) {
+            status.textContent = "Entre no Perfil para seguir pessoas.";
+            return;
+          }
+          btn.disabled = true;
+          garantirPerfil(ctx).then(function () {
+            if (seguindoCache[p.id]) {
+              return rest("DELETE", "/rest/v1/conexoes?seguidor_id=eq." +
+                encodeURIComponent(ctx.sessao.id) + "&seguido_id=eq." +
+                encodeURIComponent(p.id));
+            }
+            return rest("POST", "/rest/v1/conexoes",
+              { seguidor_id: ctx.sessao.id, seguido_id: p.id });
+          }).then(function (resp) {
+            btn.disabled = false;
+            if (!ctx.vivo()) return;
+            if (!resp.ok && resp.status !== 409) {
+              status.textContent = "Não consegui guardar agora. Tente de novo.";
+              return;
+            }
+            seguindoCache[p.id] = !seguindoCache[p.id];
+            btn.textContent = seguindoCache[p.id] ? "Seguindo" : "Seguir";
+            status.textContent = "";
+          });
+        });
+      return btn;
+    }
+    function perfilPublico(p) {
+      // Só o que a pessoa liberou: nome (já filtrado), foto/cidade/igreja
+      // conforme as permissões dela. Sem mensagem privada.
+      resultados.innerHTML = "";
+      resultados.appendChild(botao("‹ Voltar à pesquisa", "secundario", desenhar));
+      var mapa = {}; mapa[p.id] = p;
+      var pessoaP = pessoa(ctx, p.id, mapa);
+      var cabeca = el("div", "hc-comentario");
+      cabeca.appendChild(avatar(pessoaP));
+      var textos = el("span");
+      textos.style.flex = "1"; textos.style.minWidth = "0";
+      textos.appendChild(el("div", "hc-quem", p.nome));
+      var detalhe = detalheExibido(pessoaP);
+      if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
+      cabeca.appendChild(textos);
+      cabeca.appendChild(botaoSeguirPessoa(p));
+      resultados.appendChild(cabeca);
+      if (pessoaP.igreja && ctx.igrejaPorId[p.igreja_id]) {
+        resultados.appendChild(botao("⛪ " + pessoaP.igreja, "secundario", function () {
+          paginaIgreja(ctx, resultados, ctx.igrejaPorId[p.igreja_id], desenhar);
+        }));
+      }
+    }
+    function desenhar() {
+      var q = semAcento(busca.value.trim());
+      btnLimpar.hidden = !busca.value;
+      resultados.innerHTML = "";
+      if (!q) return;
+      var partes = q.split(/\s+/);
+      function casa(texto) {
+        var t = semAcento(texto);
+        return partes.every(function (parte) { return t.indexOf(parte) >= 0; });
+      }
+      var igrejas = (ctx.igrejas || []).filter(function (i) {
+        return casa([i.nome, i.cidade, i.estado, i.denominacao, i.endereco,
+          i.detalhes].filter(Boolean).join(" "));
+      }).slice(0, 10);
+      if (igrejas.length) {
+        resultados.appendChild(el("h3", null, "Igrejas"));
+        igrejas.forEach(function (igreja) {
+          var linhaI = el("div", "hc-igreja");
+          var textos = el("span", "hc-nome");
+          textos.appendChild(botao(igreja.nome || "", "hc-expandir", function () {
+            paginaIgreja(ctx, resultados, igreja, desenhar);
+          }));
+          var meta = [[igreja.cidade, igreja.estado].filter(Boolean).join("/"),
+            igreja.denominacao].filter(Boolean).join(" · ");
+          if (meta) textos.appendChild(el("div", "muted", meta));
+          linhaI.appendChild(textos);
+          linhaI.appendChild(botao("Abrir página", "secundario", function () {
+            paginaIgreja(ctx, resultados, igreja, desenhar);
+          }));
+          resultados.appendChild(linhaI);
+        });
+      }
+      var pessoas = (perfisCache || []).filter(function (p) {
+        return casa([p.nome,
+          p.mostrar_cidade ? p.cidade : "",
+          p.mostrar_igreja ? nomeIgreja(ctx, p.igreja_id) : ""]
+          .filter(Boolean).join(" "));
+      }).slice(0, 10);
+      if (pessoas.length) {
+        resultados.appendChild(el("h3", null, "Pessoas"));
+        var lista = el("ul", "hc-comentarios");
+        pessoas.forEach(function (p) {
+          var mapa = {}; mapa[p.id] = p;
+          var pessoaP = pessoa(ctx, p.id, mapa);
+          var li = el("li", "hc-comentario");
+          li.appendChild(avatar(pessoaP));
+          var textos = el("span");
+          textos.style.flex = "1"; textos.style.minWidth = "0";
+          textos.appendChild(botao(p.nome, "hc-expandir", function () {
+            perfilPublico(p);
+          }));
+          var detalhe = detalheExibido(pessoaP);
+          if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
+          li.appendChild(textos);
+          li.appendChild(botaoSeguirPessoa(p));
+          lista.appendChild(li);
+        });
+        resultados.appendChild(lista);
+      }
+      if (!igrejas.length && !pessoas.length && perfisCache) {
+        resultados.appendChild(el("p", "muted",
+          "Nada encontrado nessa pesquisa ainda."));
+      }
+    }
+    busca.addEventListener("input", function () {
+      if (busca.value.trim() && !perfisCache) {
+        resultados.innerHTML = "";
+        resultados.appendChild(el("p", "muted", "Pesquisando…"));
+        carregarPessoas().then(function () { if (ctx.vivo()) desenhar(); });
+      } else {
+        desenhar();
+      }
+    });
+    busca.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { busca.value = ""; desenhar(); }
+    });
+  }
+
   // Comunidade: versículo do dia e interação (igrejas moram na lupa).
   function HagahComunidade(raiz) {
     if (!raiz) return;
@@ -1552,15 +1731,18 @@
     var gen = ++geracao;
     var ctx = novoContexto(raiz, gen);
     raiz.innerHTML = "";
+    var secaoBuscaEl = el("div");
     var secaoVersiculo = el("div");
     var secaoAvisosEl = el("div");
     var secaoSugestoesEl = el("div");
     var secaoDevocionalEl = el("div");
+    raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
     raiz.appendChild(secaoSugestoesEl);
     raiz.appendChild(secaoDevocionalEl);
     carregarBase(ctx, function () {
+      secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
       secaoAvisos(ctx, secaoAvisosEl);
