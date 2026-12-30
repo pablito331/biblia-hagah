@@ -912,6 +912,25 @@
         });
       },
       "mapas": function (caixa) {
+        buscar("mapas-ilustrados.json").then(function (ilustrados) {
+          if (!Array.isArray(ilustrados) || !ilustrados.length) return;
+          var det = el("details", "he-item");
+          det.appendChild(el("summary", null, "🗺️ Mapas ilustrados (" + ilustrados.length + ")"));
+          var corpo = el("div"); det.appendChild(corpo);
+          var montado = false;
+          det.addEventListener("toggle", function () {
+            if (!det.open || montado) return; montado = true;
+            ilustrados.forEach(function (m) {
+              var item = el("div", "he-item");
+              item.appendChild(el("b", null, m.titulo));
+              var img = el("img", "he-img"); img.loading = "lazy"; img.src = m.url; img.alt = m.titulo;
+              item.appendChild(img);
+              item.appendChild(el("div", "he-meta", m.autor + " · " + m.licenca + " · " + m.fonte + " (rótulos no mapa em inglês)"));
+              corpo.appendChild(item);
+            });
+          });
+          caixa.insertBefore(det, caixa.firstChild);
+        });
         return buscar("lugares-resumo.json").then(function (d) {
           var lugares = listaDe(d, ["lugares", "itens"]);
           if (!lugares.length) { emBreve(caixa); return; }

@@ -68,6 +68,9 @@
     s.textContent =
       ".hc-versiculo{font-family:var(--fonte-leitura,Georgia,serif);font-size:22px;line-height:1.45;margin:10px 0 6px}" +
       ".hc-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}" +
+      ".hc-reacoes{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}" +
+      ".hc-reacoes button{flex:1 1 105px;min-height:40px;padding:7px 8px}" +
+      ".hc-reacoes button.ativo{border-color:var(--verde);color:var(--verde);font-weight:700}" +
       ".hc-acoes button{flex:1 1 120px;min-height:44px}" +
       ".hc-acoes button[aria-pressed='true']{border-color:var(--verde);color:var(--verde);font-weight:700}" +
       ".hc-pessoas{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}" +
@@ -296,13 +299,21 @@
     var status = el("p", "muted", "");
     status.setAttribute("role", "status");
 
+    var REACOES = [["amem","🙏 Amém"],["gloria","✨ Glória!"],["aleluia","🎶 Aleluia!"],["gloria_a_deus","🙌 Glória a Deus!"],["eita_gloria","🔥 Eita glória!"]];
+    var rotuloReacao = function (t) { var r = REACOES.find(function(x){return x[0]===t;}); return r ? r[1] : "🙏 Amém"; };
     var acoes = el("div", "hc-acoes");
     var btnCurtir = botao("🙏 Amém", "secundario");
     btnCurtir.setAttribute("aria-pressed", "false");
+    var areaReacoes = el("div", "hc-reacoes");
+    var botoesReacao = {};
+    REACOES.forEach(function (r) {
+      var b = botao(r[1], "secundario", function () { reagirVersiculo(r[0]); });
+      botoesReacao[r[0]] = b; areaReacoes.appendChild(b);
+    });
     var btnComentar = botao("💬 Comentar", "secundario");
     btnComentar.setAttribute("aria-expanded", "false");
     var btnCompartilhar = botao("Compartilhar", "secundario");
-    acoes.appendChild(btnCurtir);
+    acoes.appendChild(areaReacoes);
     acoes.appendChild(btnComentar);
     acoes.appendChild(btnCompartilhar);
     corpo.appendChild(acoes);
@@ -341,7 +352,7 @@
     var estado = {
       curtidas: [], comentarios: [], perfisPorId: {},
       curtidasComentarios: {}, // comentario_id -> {total, eu}
-      totalCurtidas: 0, totalComentarios: 0, curtido: false,
+      totalCurtidas: 0, totalComentarios: 0, curtido: false, minhaReacao: null, reacoes: {},
       verTodasCurtidas: false, verTodosComentarios: false, carregou: false
     };
 
@@ -365,9 +376,12 @@
         areaListas.appendChild(el("p", "muted", "Carregando…"));
         return;
       }
-      btnCurtir.textContent = "🙏 Amém" +
-        (estado.totalCurtidas ? " (" + estado.totalCurtidas + ")" : "");
-      btnCurtir.setAttribute("aria-pressed", estado.curtido ? "true" : "false");
+      REACOES.forEach(function (r) {
+        var b = botoesReacao[r[0]], n = estado.reacoes[r[0]] || 0;
+        b.textContent = r[1] + (n ? " (" + n + ")" : "");
+        b.classList.toggle("ativo", estado.minhaReacao === r[0]);
+        b.setAttribute("aria-pressed", estado.minhaReacao === r[0] ? "true" : "false");
+      });
       btnComentar.textContent = "💬 Comentar" +
         (estado.totalComentarios ? " (" + estado.totalComentarios + ")" : "");
 
@@ -375,8 +389,8 @@
       if (estado.totalCurtidas > 0) {
         var bloco = el("div");
         var titulo = el("p", null,
-          estado.totalCurtidas === 1 ? "1 amém"
-            : estado.totalCurtidas + " améns");
+          estado.totalCurtidas === 1 ? "1 reação"
+            : estado.totalCurtidas + " reações");
         if (ctx.minhaIgrejaId && !estado.verTodasCurtidas &&
             visiveis(estado.curtidas, false).length) {
           titulo.appendChild(el("span", "muted", " · da sua igreja primeiro"));
@@ -388,6 +402,7 @@
           li.appendChild(avatar(c.pessoa));
           var textos = el("span");
           textos.appendChild(el("span", "hc-quem", nomeExibido(c.pessoa)));
+          textos.appendChild(el("span", "hc-detalhe", " · " + rotuloReacao(c.tipo)));
           var detalhe = detalheExibido(c.pessoa);
           if (detalhe) textos.appendChild(el("span", "hc-detalhe", " · " + detalhe));
           li.appendChild(textos);
@@ -427,14 +442,17 @@
           var detalhe = detalheExibido(c.pessoa);
           if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
           textos.appendChild(el("div", "hc-texto", c.texto));
-          var cc = estado.curtidasComentarios[c.id] || { total: 0, eu: false };
-          var btnCC = botao(
-            "🙏 Amém" + (cc.total ? " (" + cc.total + ")" : ""),
-            "hc-curtir-comentario", function () { alternarCurtidaComentario(c.id, btnCC); });
-          btnCC.setAttribute("aria-pressed", cc.eu ? "true" : "false");
-          btnCC.setAttribute("aria-label",
-            (cc.eu ? "Retirar meu amém d" : "Dizer amém a") + "o comentário de " + nomeExibido(c.pessoa));
-          textos.appendChild(btnCC);
+          var cc = estado.curtidasComentarios[c.id] || { total: 0, eu: false, minha: null, contagens: {} };
+          var linhaReacoes = el("div", "hc-reacoes");
+          REACOES.forEach(function (r) {
+            var n = (cc.contagens || {})[r[0]] || 0;
+            var btnCC = botao(r[1] + (n ? " (" + n + ")" : ""), "hc-curtir-comentario",
+              function () { alternarCurtidaComentario(c.id, btnCC, r[0]); });
+            if (cc.minha === r[0]) btnCC.classList.add("ativo");
+            btnCC.setAttribute("aria-pressed", cc.minha === r[0] ? "true" : "false");
+            linhaReacoes.appendChild(btnCC);
+          });
+          textos.appendChild(linhaReacoes);
           li.appendChild(textos);
           if (c.pessoa.compartilharComentarios && window.HagahCompartilhar) {
             var comp = botao("↗", "hc-fechar", function () {
@@ -485,7 +503,7 @@
     function carregarListas() {
       var data = encodeURIComponent(v.data);
       return Promise.all([
-        rest("GET", "/rest/v1/curtidas_dia?select=perfil_id,criado_em&data=eq." + data +
+        rest("GET", "/rest/v1/curtidas_dia?select=perfil_id,criado_em,tipo&data=eq." + data +
           "&order=criado_em.asc&limit=500", null, { prefer: "count=exact" }),
         rest("GET", "/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em" +
           "&removido=eq.false&data=eq." + data + "&order=criado_em.asc&limit=500",
@@ -510,7 +528,7 @@
           : Promise.resolve([]);
         var idsComentarios = comentarios.map(function (c) { return c.id; });
         var buscaCurtidasComentarios = idsComentarios.length
-          ? getLista("/rest/v1/curtidas_comentarios?select=comentario_id,perfil_id" +
+          ? getLista("/rest/v1/curtidas_comentarios?select=comentario_id,perfil_id,tipo" +
               "&comentario_id=in.(" + idsComentarios.map(encodeURIComponent).join(",") +
               ")&limit=5000")
           : Promise.resolve([]);
@@ -521,9 +539,9 @@
           estado.curtidasComentarios = {};
           (par[1] || []).forEach(function (cc) {
             var reg = estado.curtidasComentarios[cc.comentario_id] ||
-              (estado.curtidasComentarios[cc.comentario_id] = { total: 0, eu: false });
-            reg.total += 1;
-            if (ctx.logado && cc.perfil_id === ctx.sessao.id) reg.eu = true;
+              (estado.curtidasComentarios[cc.comentario_id] = { total: 0, eu: false, minha: null, contagens: {} });
+            reg.total += 1; reg.contagens[cc.tipo || "amem"] = (reg.contagens[cc.tipo || "amem"] || 0) + 1;
+            if (ctx.logado && cc.perfil_id === ctx.sessao.id) { reg.eu = true; reg.minha = cc.tipo || "amem"; }
           });
           estado.perfisPorId = {};
           (perfis || []).forEach(function (p) { estado.perfisPorId[p.id] = p; });
@@ -540,7 +558,7 @@
             }
           }
           estado.curtidas = ordenar(curtidas.map(function (c) {
-            return { perfil_id: c.perfil_id, criado_em: c.criado_em,
+            return { perfil_id: c.perfil_id, criado_em: c.criado_em, tipo: c.tipo || "amem",
               pessoa: pessoa(ctx, c.perfil_id, estado.perfisPorId) };
           }));
           estado.comentarios = ordenar(comentarios.map(function (c) {
@@ -552,9 +570,9 @@
             ? respostas[0].total : curtidas.length;
           estado.totalComentarios = respostas[1].total != null
             ? respostas[1].total : comentarios.length;
-          estado.curtido = Boolean(ctx.logado && curtidas.some(function (c) {
-            return c.perfil_id === ctx.sessao.id;
-          }));
+          var minha = ctx.logado ? curtidas.find(function (c) { return c.perfil_id === ctx.sessao.id; }) : null;
+          estado.curtido = Boolean(minha); estado.minhaReacao = minha ? (minha.tipo || "amem") : null;
+          estado.reacoes = {}; curtidas.forEach(function(c){ var t=c.tipo||"amem"; estado.reacoes[t]=(estado.reacoes[t]||0)+1; });
           estado.carregou = true;
           desenharListas();
         });
@@ -595,35 +613,22 @@
       status.textContent = "Entre no Perfil para curtir e comentar.";
     }
 
-    function alternarCurtida() {
-      btnCurtir.disabled = true;
+    function reagirVersiculo(tipo) {
+      if (!ctx.logado) { semLogin(); return; }
+      if (!estado.curtido && !consentiu()) { pedirConsentimento(function(){reagirVersiculo(tipo);}); return; }
+      Object.values(botoesReacao).forEach(function(b){b.disabled=true;});
       garantirPerfil(ctx).then(function () {
-        if (estado.curtido) {
-          return rest("DELETE", "/rest/v1/curtidas_dia?perfil_id=eq." +
-            encodeURIComponent(ctx.sessao.id) + "&data=eq." + encodeURIComponent(v.data));
-        }
-        return rest("POST", "/rest/v1/curtidas_dia",
-          { perfil_id: ctx.sessao.id, data: v.data });
+        var filtro = "?perfil_id=eq." + encodeURIComponent(ctx.sessao.id) + "&data=eq." + encodeURIComponent(v.data);
+        if (estado.minhaReacao === tipo) return rest("DELETE", "/rest/v1/curtidas_dia" + filtro);
+        if (estado.minhaReacao) return rest("PATCH", "/rest/v1/curtidas_dia" + filtro, { tipo: tipo });
+        return rest("POST", "/rest/v1/curtidas_dia", { perfil_id: ctx.sessao.id, data: v.data, tipo: tipo });
       }).then(function (r) {
-        btnCurtir.disabled = false;
+        Object.values(botoesReacao).forEach(function(b){b.disabled=false;});
         if (!ctx.vivo()) return;
-        // 409 = já tinha curtido (outro aparelho): vale como curtido.
-        if (!r.ok && r.status !== 409) {
-          status.textContent = r.status === 401
-            ? "Entre de novo no Perfil para curtir."
-            : "Não consegui guardar o amém agora.";
-          return;
-        }
-        status.textContent = "";
-        carregarListas();
+        if (!r.ok && r.status !== 409) { status.textContent = "Não consegui guardar a reação agora."; return; }
+        status.textContent = ""; carregarListas();
       });
     }
-    btnCurtir.addEventListener("click", function () {
-      if (!ctx.logado) { semLogin(); return; }
-      if (!estado.curtido && !consentiu()) { pedirConsentimento(alternarCurtida); return; }
-      alternarCurtida();
-    });
-
     function abrirComentario() {
       form.hidden = !form.hidden;
       btnComentar.setAttribute("aria-expanded", form.hidden ? "false" : "true");
@@ -663,19 +668,18 @@
         carregarListas();
       });
     });
-    function alternarCurtidaComentario(comentarioId, btn) {
+    function alternarCurtidaComentario(comentarioId, btn, tipo) {
       if (!ctx.logado) { semLogin(); return; }
       var reg = estado.curtidasComentarios[comentarioId] || { total: 0, eu: false };
       function fazer() {
         btn.disabled = true;
         garantirPerfil(ctx).then(function () {
-          if (reg.eu) {
-            return rest("DELETE", "/rest/v1/curtidas_comentarios?comentario_id=eq." +
-              encodeURIComponent(comentarioId) + "&perfil_id=eq." +
-              encodeURIComponent(ctx.sessao.id));
-          }
+          var filtro = "?comentario_id=eq." + encodeURIComponent(comentarioId) +
+            "&perfil_id=eq." + encodeURIComponent(ctx.sessao.id);
+          if (reg.minha === tipo) return rest("DELETE", "/rest/v1/curtidas_comentarios" + filtro);
+          if (reg.minha) return rest("PATCH", "/rest/v1/curtidas_comentarios" + filtro, { tipo: tipo });
           return rest("POST", "/rest/v1/curtidas_comentarios",
-            { comentario_id: comentarioId, perfil_id: ctx.sessao.id });
+            { comentario_id: comentarioId, perfil_id: ctx.sessao.id, tipo: tipo });
         }).then(function (r) {
           btn.disabled = false;
           if (!ctx.vivo()) return;

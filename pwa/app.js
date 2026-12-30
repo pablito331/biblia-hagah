@@ -589,7 +589,7 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
       <div class="linha"><button id="f-nota-salvar">Salvar anotação</button></div></div>
     ${notas[chave] ? `<p class="muted">📝 ${esc(notas[chave])}</p>` : ""}
     <div id="f-estudos">
-      ${[["concordancia","🔎 Concordância"],["utley","📚 Comentário — Bob Utley"],["refs","🔗 Referências cruzadas"],["notas","📝 Notas e perguntas"],["lugares","🗺️ Lugares neste versículo"],["original","א Original"],["video","▶ Vídeo relacionado"]].map(([id,t])=>`<details class="f-secao" data-secao="${id}"><summary>${t}</summary><div class="f-corpo"><p class="muted">Toque para carregar.</p></div></details>`).join("")}
+      ${[["veja","👀 Veja também"],["utley","📚 Comentário — Bob Utley"],["notas","📝 Notas de tradução — Door43"],["perguntas","❓ Perguntas — Door43"],["pessoas","👥 Pessoas neste versículo"],["lugares","🗺️ Lugares neste versículo"],["concordancia","🔎 Concordância"],["original","א Original"],["video","▶ Vídeo relacionado"]].map(([id,t])=>`<details class="f-secao" data-secao="${id}"><summary>${t}</summary><div class="f-corpo"><p class="muted">Toque para carregar.</p></div></details>`).join("")}
     </div>`;
   $("#folha-fechar").onclick = () => folha.hidden = true;
   folha.querySelectorAll(".cor").forEach((b) => b.onclick = () => {
@@ -658,18 +658,31 @@ function carregarEstudosFolha(cod, cap, ver, texto) {
         const secoes = (dados.secoes || []).filter(s => Number(s.capitulo) === cap && (!s.versiculo_inicio || (ver >= s.versiculo_inicio && ver <= (s.versiculo_fim || s.versiculo_inicio))));
         if (!secoes.length) return vazio(corpo, "Sem seção do Utley para este versículo.");
         corpo.innerHTML = `<p class="muted">${esc(dados.marcador || "Fonte humana — Bob Utley")}</p>` + secoes.map(s=>`<details class="f-sub"><summary>${esc(s.titulo || (nomeLivro(cod)+" "+cap))}</summary>${String(s.texto||"").split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join("")}</details>`).join("");
-      } else if (["refs","notas","lugares"].includes(id)) {
+      } else if (["veja","notas","perguntas","pessoas","lugares"].includes(id)) {
         const d = await buscar(`dados/versiculo/${cod}.json`); if (!d) return vazio(corpo);
-        if (id === "refs") {
+        if (id === "veja") {
           const refs = (d.refs || {})[cap+":"+ver] || [];
           if (!refs.length) return vazio(corpo);
           corpo.innerHTML = `<p class="muted">Fonte humana — OpenBible.info</p><div class="linha">` + refs.map(r=>`<button class="chip" data-ref="${r[0]}.${r[1]}.${r[2]}">${esc(nomeLivro(r[0]))} ${r[1]}:${r[2]}${r[3]&&r[3]!==r[2]?"–"+r[3]:""}</button>`).join("") + `</div>`; abrirRef(corpo);
-        } else if (id === "notas") {
+        } else if (id === "notas" || id === "perguntas") {
           const dentro = a => (a || []).filter(x => ver >= x[0] && ver <= (x[1] || x[0]));
-          const notas = dentro((d.notas || {})[cap]), perguntas = dentro((d.perguntas || {})[cap]);
-          if (!notas.length && !perguntas.length) return vazio(corpo);
-          corpo.innerHTML = notas.map(n=>`<div class="f-item"><strong>${esc(n[2])}</strong><p>${esc(n[3])}</p><p class="muted">${esc(n[4]||"")}</p></div>`).join("") +
-            perguntas.map(q=>`<div class="f-item"><strong>${esc(q[2])}</strong><p>${esc(q[3])}</p><p class="muted">${esc(q[4]||"")}</p></div>`).join("");
+          const itens = dentro((d[id] || {})[cap]);
+          if (!itens.length) return vazio(corpo);
+          corpo.innerHTML = itens.map(n=>`<div class="f-item"><strong>${esc(n[2])}</strong><p>${esc(n[3])}</p><p class="muted">${esc(n[4]||"")}</p></div>`).join("");
+        } else if (id === "pessoas") {
+          const ids = (d.pessoas || {})[cap+":"+ver] || [];
+          if (!ids.length) return vazio(corpo);
+          const todas = await buscar("dados/pessoas.json"); if (!todas) return vazio(corpo);
+          corpo.innerHTML = `<p class="muted">Fonte humana — Theographic (CC BY-SA 4.0); nomes e resumo em inglês na fonte.</p>` + ids.map(pid=>{const x=todas[pid];if(!x)return "";
+            const linha=(r,v)=>v&&v.length?`<br><span class="muted">${r}:</span> ${esc(Array.isArray(v)?v.join(", "):v)}`:"";
+            return `<details class="f-sub"><summary>${esc(x.nome)}${x.ambiguo?" (identificação incerta)":""}</summary>
+              ${linha("Também chamado",x.tambem)}${linha("Ocupação",x.ocupacoes)}${linha("Família/tribo/grupo",x.grupo)}
+              ${linha("Mãe",x.mae)}${linha("Pai",x.pai)}${linha("Cônjuge",x.conjuge)}${linha("Filhos",x.filhos)}${linha("Irmãos",x.irmaos)}
+              ${linha("Nasceu em",x.nascimento)}${linha("Morreu em",x.morte)}
+              ${x.resumo?`<p>${esc(x.resumo)}…</p>`:""}
+              <p class="muted">Aparece em ${esc(x.total||"")} versículos. Outros:</p>
+              <div class="linha">${(x.versiculos||[]).map(r=>`<button class="chip" data-ref="${r[0]}.${r[1]}.${r[2]}">${esc(nomeLivro(r[0]))} ${r[1]}:${r[2]}</button>`).join("")}</div></details>`}).join("");
+          abrirRef(corpo);
         } else {
           const lugares = (d.lugares || {})[cap+":"+ver] || [];
           if (!lugares.length) return vazio(corpo);

@@ -701,7 +701,7 @@
       raiz.innerHTML = "<p>Em breve.</p>";
       return;
     }
-    raiz.innerHTML = "<div class='hb-palco'></div>" + dados.prateleiras.map((p) =>
+    raiz.innerHTML = dados.prateleiras.map((p) =>
       "<h3>" + esc(p.titulo) + "</h3><div class='hb-prateleira'>" +
       p.videos.map((v) =>
         "<button class='hb-video' data-video='" + esc(v.id) + "'>" +
@@ -710,16 +710,19 @@
         esc([duracao(v.duracao_seg), (v.passage_ids || []).join(" · ")]
           .filter(Boolean).join(" · ")) + "</small></span></button>").join("") +
       "</div>").join("");
-    const palco = raiz.querySelector(".hb-palco");
     const porId = new Map(dados.videos.map((v) => [v.id, v]));
     raiz.querySelectorAll("[data-video]").forEach((b) => {
       b.onclick = async () => {
         let video = porId.get(b.dataset.video);
-        palco.innerHTML = "<p class='hb-meta'>Carregando…</p>";
+        const original = b.innerHTML;
+        b.disabled = true; b.innerHTML = "<span>Carregando…</span>";
         // Stream fresco na hora de tocar (o id da YouVersion muda por resposta).
         const fresco = await buscarVideos(
           "?id=" + encodeURIComponent(video.id)).catch(() => null);
         if (fresco && fresco.video) video = fresco.video;
+        const palco = document.createElement("div");
+        palco.className = "hb-video hb-player-box";
+        b.replaceWith(palco);
         palco.innerHTML =
           "<video class='hb-player' controls playsinline" +
           (video.capa ? " poster='" + esc(video.capa) + "'" : "") +
@@ -743,6 +746,9 @@
               "https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"));
             if (window.Hls && window.Hls.isSupported()) {
               const hls = new window.Hls();
+              hls.on(window.Hls.Events.ERROR, function (_e, data) {
+                if (data && data.fatal) { hls.destroy(); player.src = video.preview || stream; }
+              });
               hls.loadSource(stream);
               hls.attachMedia(player);
             } else {
@@ -752,7 +758,6 @@
             player.src = stream;
           }
         }
-        palco.scrollIntoView({ behavior: "smooth" });
         player.play().catch(() => {});
       };
     });
