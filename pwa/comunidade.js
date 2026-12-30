@@ -2050,20 +2050,41 @@
         var btnFechar=botao("✕","secundario",fechar);btnFechar.setAttribute("aria-label","Fechar");
         cab.appendChild(btnPausar);cab.appendChild(btnFechar);topo.appendChild(cab);tela.appendChild(topo);
 
-        var palco=el("div");palco.style.cssText="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 14px;overflow:hidden";
-        if(g.midia_url&&g.tipo==="foto"){var img=el("img");img.src=g.midia_url;img.alt=g.texto||"Graça de hoje";img.style.cssText="max-width:100%;max-height:100%;object-fit:contain;border-radius:16px";palco.appendChild(img);}
+        var palco=el("div");palco.style.cssText="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 14px;overflow:hidden";
+        if(g.midia_url&&g.tipo==="foto"){var img=el("img");img.src=g.midia_url;img.alt=g.referencia||"Graça de hoje";img.style.cssText="flex:0 1 auto;min-height:0;max-width:100%;max-height:100%;object-fit:contain;border-radius:16px";palco.appendChild(img);}
         else if(g.midia_url&&g.tipo==="video"){
           videoAtual=el("video");videoAtual.src=g.midia_url;videoAtual.playsInline=true;videoAtual.controls=false;
-          videoAtual.style.cssText="max-width:100%;max-height:100%;border-radius:16px;background:#000";
+          videoAtual.style.cssText="flex:0 1 auto;min-height:0;max-width:100%;max-height:100%;border-radius:16px;background:#000";
           videoAtual.addEventListener("loadedmetadata",function(){if(isFinite(videoAtual.duration)&&videoAtual.duration>0){restante=Math.min(60000,videoAtual.duration*1000);if(!pausado)agendar();}});
           videoAtual.addEventListener("ended",function(){avancar(1);});
           palco.appendChild(videoAtual);videoAtual.play().catch(function(){});
         }
         if(g.texto||g.referencia){
-          var caixa=el("div");caixa.style.cssText=(g.midia_url?"position:absolute;left:22px;right:22px;bottom:18px;background:rgba(0,0,0,.58);backdrop-filter:blur(6px);":"max-width:680px;text-align:center;")+"border-radius:16px;padding:18px";
-          if(g.texto){var t=el("p",null,g.texto);t.style.cssText="font-family:Georgia,serif;font-size:clamp(22px,5vw,38px);line-height:1.4;margin:0;white-space:pre-wrap";caixa.appendChild(t);}
-          if(g.referencia){var r=el("p",null,g.referencia);r.style.cssText="font-weight:700;margin:12px 0 0;opacity:.9";caixa.appendChild(r);}
-          palco.appendChild(caixa);
+          if(g.midia_url){
+            // Com foto/vídeo, a legenda fica abaixo da mídia (nunca por cima):
+            // só a referência discreta; o texto completo, recolhido.
+            var caixa=el("div");caixa.style.cssText="flex:none;max-width:min(680px,100%);margin-top:8px;text-align:center;z-index:4";
+            if(g.referencia){var r=el("div",null,g.referencia);r.style.cssText="display:inline-block;font-size:13px;font-weight:700;opacity:.92;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 12px";caixa.appendChild(r);}
+            if(g.texto){
+              var textoLegenda=el("p",null,g.texto);
+              textoLegenda.style.cssText="display:none;max-height:22dvh;overflow:auto;margin:8px 0 0;padding:10px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;font-size:15px;line-height:1.45;text-align:left;white-space:pre-wrap";
+              textoLegenda.addEventListener("pointerdown",function(e){e.stopPropagation();});
+              var btnLegenda=botao("Ver legenda","secundario",function(){
+                var aberta=textoLegenda.style.display!=="none";
+                textoLegenda.style.display=aberta?"none":"block";
+                btnLegenda.textContent=aberta?"Ver legenda":"Ocultar legenda";
+                if(!aberta&&!pausado)alternarPausa();
+              });
+              btnLegenda.style.cssText="margin-left:6px;min-height:30px;padding:4px 12px;font-size:13px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px";
+              caixa.appendChild(btnLegenda);caixa.appendChild(textoLegenda);
+            }
+            palco.appendChild(caixa);
+          }else{
+            var caixa2=el("div");caixa2.style.cssText="max-width:680px;text-align:center;border-radius:16px;padding:18px;overflow:auto;min-height:0";
+            if(g.texto){var t=el("p",null,g.texto);t.style.cssText="font-family:Georgia,serif;font-size:clamp(22px,5vw,38px);line-height:1.4;margin:0;white-space:pre-wrap";caixa2.appendChild(t);}
+            if(g.referencia){var r2=el("p",null,g.referencia);r2.style.cssText="font-weight:700;margin:12px 0 0;opacity:.9";caixa2.appendChild(r2);}
+            palco.appendChild(caixa2);
+          }
         }
         [["‹",-1,"left:0"],["›",1,"right:0"]].forEach(function(z){
           var zona=botao(z[0],"",function(){avancar(z[1]);});
