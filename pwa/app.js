@@ -190,6 +190,12 @@ async function abrirAba(id) {
   if (id === "biblia") renderBiblia();
   if (id === "planos") renderPlanos();
   if (id === "estudo" && window.HagahEstudo) HagahEstudo.render($("#aba-estudo"), { abrirVersiculo });
+  // Completa nome/foto da sessão antes da Comunidade: sessão antiga sem
+  // foto fazia o avatar do próprio comentário cair nas iniciais.
+  if ((id === "comunidade" || id === "igrejas") && meuToken === renderToken) {
+    await completarSessao();
+    if (meuToken !== renderToken) return;
+  }
   if (id === "comunidade" && window.HagahComunidade) HagahComunidade.render($("#aba-comunidade"));
   if (id === "igrejas" && window.HagahComunidade) HagahComunidade.renderIgrejas($("#aba-igrejas"));
   if (id === "perfil") renderPerfil();

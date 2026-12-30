@@ -3,9 +3,9 @@
 //
 // - Versículo do dia: Edge Function versiculo-do-dia (cache diário no
 //   servidor; a chave da YouVersion nunca vem para o cliente).
-// - Curtir/comentar/compartilhar: tabelas curtidas_dia/comentarios_dia,
+// - Amém/comentar/compartilhar: tabelas curtidas_dia/comentarios_dia,
 //   com a sessão do Perfil (localStorage hagah_sessao {id,email,token}).
-//   Quem curtiu/comentou aparece com nome/cidade/igreja só se a pessoa
+//   Quem disse amém/comentou aparece com nome/cidade/igreja só se a pessoa
 //   liberou no perfil (mostrar_nome/mostrar_cidade/mostrar_igreja);
 //   primeiro os da própria igreja (perfis.igreja_id), o resto só no
 //   "Ver todos". Antes da primeira interação, o aviso prévio do Space.
@@ -171,17 +171,19 @@
   // Pessoa pública: nome/foto/cidade/igreja só aparecem se liberados.
   function pessoa(ctx, perfilId, perfisPorId) {
     var p = perfisPorId[perfilId] || null;
-    var nome = p && p.mostrar_nome ? String(p.nome || "") : "";
     var souEu = Boolean(ctx.logado && perfilId === ctx.sessao.id);
-    // Foto: só com a permissão ligada. No próprio comentário, se a conta
-    // ainda não guardou foto_url, usa a foto da sessão (Google) — a
-    // permissão local do aparelho também vale para a própria pessoa.
+    // Para os outros, nome/foto só com permissão. Na própria tela, a pessoa
+    // sempre se reconhece: usa nome/foto da sessão mesmo se ainda não
+    // liberou a exibição pública ou se foto_url ainda não sincronizou.
+    var nome = souEu
+      ? String(ctx.sessao.nome || (p && p.nome) || "")
+      : (p && p.mostrar_nome ? String(p.nome || "") : "");
     var permLocais = lerJSON("hagah_permissoes", {}) || {};
     var fotoLiberada = permissao(p, "mostrar_foto") ||
       (souEu && permLocais.mostrar_foto === true);
-    var foto = fotoLiberada
-      ? httpUrl(p && p.foto_url) || (souEu ? httpUrl(ctx.sessao.foto) : null)
-      : null;
+    var foto = souEu
+      ? httpUrl(ctx.sessao.foto) || httpUrl(p && p.foto_url)
+      : (fotoLiberada ? httpUrl(p && p.foto_url) : null);
     return {
       id: perfilId,
       nome: nome,
@@ -211,14 +213,16 @@
     if (p.foto) {
       var img = el("img", "hc-avatar");
       // Foto do Google bloqueia sem isto (era o defeito da foto sumida).
+      img.setAttribute("referrerpolicy", "no-referrer");
       img.referrerPolicy = "no-referrer";
-      img.loading = "lazy";
+      img.decoding = "async";
       img.alt = "";
       img.onerror = function () {
         var s = el("span", "hc-iniciais", iniciais || "👤");
         if (img.parentNode) img.parentNode.replaceChild(s, img);
       };
-      img.src = p.foto;
+      img.src = /googleusercontent\.com/.test(p.foto) && p.foto.indexOf("=") < 0
+        ? p.foto + "=s96-c" : p.foto;
       return img;
     }
     return el("span", "hc-iniciais", iniciais || "👤");
@@ -293,7 +297,7 @@
     status.setAttribute("role", "status");
 
     var acoes = el("div", "hc-acoes");
-    var btnCurtir = botao("♡ Curtir", "secundario");
+    var btnCurtir = botao("🙏 Amém", "secundario");
     btnCurtir.setAttribute("aria-pressed", "false");
     var btnComentar = botao("💬 Comentar", "secundario");
     btnComentar.setAttribute("aria-expanded", "false");
@@ -361,18 +365,18 @@
         areaListas.appendChild(el("p", "muted", "Carregando…"));
         return;
       }
-      btnCurtir.textContent = (estado.curtido ? "♥ Curtido" : "♡ Curtir") +
+      btnCurtir.textContent = "🙏 Amém" +
         (estado.totalCurtidas ? " (" + estado.totalCurtidas + ")" : "");
       btnCurtir.setAttribute("aria-pressed", estado.curtido ? "true" : "false");
       btnComentar.textContent = "💬 Comentar" +
         (estado.totalComentarios ? " (" + estado.totalComentarios + ")" : "");
 
-      // Quem curtiu
+      // Quem disse amém
       if (estado.totalCurtidas > 0) {
         var bloco = el("div");
         var titulo = el("p", null,
-          estado.totalCurtidas === 1 ? "1 pessoa curtiu"
-            : estado.totalCurtidas + " pessoas curtiram");
+          estado.totalCurtidas === 1 ? "1 amém"
+            : estado.totalCurtidas + " améns");
         if (ctx.minhaIgrejaId && !estado.verTodasCurtidas &&
             visiveis(estado.curtidas, false).length) {
           titulo.appendChild(el("span", "muted", " · da sua igreja primeiro"));
@@ -425,11 +429,11 @@
           textos.appendChild(el("div", "hc-texto", c.texto));
           var cc = estado.curtidasComentarios[c.id] || { total: 0, eu: false };
           var btnCC = botao(
-            (cc.eu ? "♥ Curtido" : "♡ Curtir") + (cc.total ? " (" + cc.total + ")" : ""),
+            "🙏 Amém" + (cc.total ? " (" + cc.total + ")" : ""),
             "hc-curtir-comentario", function () { alternarCurtidaComentario(c.id, btnCC); });
           btnCC.setAttribute("aria-pressed", cc.eu ? "true" : "false");
           btnCC.setAttribute("aria-label",
-            (cc.eu ? "Descurtir" : "Curtir") + " o comentário de " + nomeExibido(c.pessoa));
+            (cc.eu ? "Retirar meu amém d" : "Dizer amém a") + "o comentário de " + nomeExibido(c.pessoa));
           textos.appendChild(btnCC);
           li.appendChild(textos);
           if (c.pessoa.compartilharComentarios && window.HagahCompartilhar) {
@@ -489,10 +493,15 @@
         var ids = {};
         curtidas.concat(comentarios).forEach(function (i) { ids[i.perfil_id] = true; });
         var listaIds = Object.keys(ids);
+        var camposPerfil = "id,nome,cidade,igreja_id,foto_url," +
+          "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao";
         var buscaPerfis = listaIds.length
-          ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
-              "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&id=in.(" +
+          ? getLista("/rest/v1/perfis?select=" + camposPerfil + ",mostrar_foto&id=in.(" +
               listaIds.map(encodeURIComponent).join(",") + ")")
+              .then(function (lista) {
+                return lista || getLista("/rest/v1/perfis?select=" + camposPerfil +
+                  "&id=in.(" + listaIds.map(encodeURIComponent).join(",") + ")");
+              })
           : Promise.resolve([]);
         var idsComentarios = comentarios.map(function (c) { return c.id; });
         var buscaCurtidasComentarios = idsComentarios.length
@@ -513,6 +522,18 @@
           });
           estado.perfisPorId = {};
           (perfis || []).forEach(function (p) { estado.perfisPorId[p.id] = p; });
+          // Se a pessoa liberou a foto mas foto_url ficou vazio/desatualizado
+          // (login antigo), sincroniza agora a partir da sessão.
+          if (ctx.logado && ctx.sessao.foto) {
+            var meu = estado.perfisPorId[ctx.sessao.id];
+            var permLoc = lerJSON("hagah_permissoes", {}) || {};
+            if (meu && (permissao(meu, "mostrar_foto") || permLoc.mostrar_foto === true) &&
+                meu.foto_url !== ctx.sessao.foto) {
+              meu.foto_url = ctx.sessao.foto;
+              rest("PATCH", "/rest/v1/perfis?id=eq." + encodeURIComponent(ctx.sessao.id),
+                { foto_url: ctx.sessao.foto }, { prefer: "return=minimal" });
+            }
+          }
           estado.curtidas = ordenar(curtidas.map(function (c) {
             return { perfil_id: c.perfil_id, criado_em: c.criado_em,
               pessoa: pessoa(ctx, c.perfil_id, estado.perfisPorId) };
@@ -546,9 +567,9 @@
       areaAviso.innerHTML = "";
       var caixa = el("div", "hc-aviso-publico");
       caixa.setAttribute("role", "alertdialog");
-      caixa.setAttribute("aria-label", "Aviso: curtidas e comentários são públicos");
+      caixa.setAttribute("aria-label", "Aviso: améns e comentários são públicos");
       caixa.appendChild(el("strong", null, "Curtidas e comentários são públicos"));
-      var texto = "Aqui na Comunidade, todo mundo vê quem curtiu e comentou — " +
+      var texto = "Aqui na Comunidade, todo mundo vê quem disse amém e comentou — " +
         "primeiro quem é da sua igreja. Seu nome, foto, cidade e igreja só aparecem " +
         "se você liberou no perfil.";
       if (!ctx.minhaIgrejaId) texto += " Você ainda não escolheu sua igreja — toque na lupa Igrejas.";
@@ -585,7 +606,7 @@
         if (!r.ok && r.status !== 409) {
           status.textContent = r.status === 401
             ? "Entre de novo no Perfil para curtir."
-            : "Não consegui guardar a curtida agora.";
+            : "Não consegui guardar o amém agora.";
           return;
         }
         status.textContent = "";
@@ -651,7 +672,7 @@
           if (!r.ok && r.status !== 409) {
             status.textContent = r.status === 401
               ? "Entre de novo no Perfil para curtir."
-              : "Não consegui guardar a curtida agora.";
+              : "Não consegui guardar o amém agora.";
             return;
           }
           status.textContent = "";
