@@ -1358,12 +1358,15 @@
       getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,foto_url," +
         "mostrar_nome,mostrar_cidade,mostrar_igreja,mapa_personalizacao&limit=300"),
       getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq." +
+        encodeURIComponent(ctx.sessao.id)),
+      getLista("/rest/v1/conexoes?select=seguidor_id&seguido_id=eq." +
         encodeURIComponent(ctx.sessao.id))
     ]).then(function (r) {
       if (!ctx.vivo()) return;
       var perfis = r[0] || [];
-      var seguindo = {};
+      var seguindo = {}, meSeguem = {};
       (r[1] || []).forEach(function (c) { seguindo[c.seguido_id] = true; });
+      (r[2] || []).forEach(function (c) { meSeguem[c.seguidor_id] = true; });
       var minhaCidade = ctx.meuPerfil && ctx.meuPerfil.cidade
         ? semAcento(ctx.meuPerfil.cidade) : "";
       var chaveFechadas = "hagah_recomendacoes_fechadas_" + ctx.sessao.id;
@@ -1421,7 +1424,7 @@
           li.remove();
           if (!lista.children.length) cartao.remove();
         }
-        var btn = botao("Conectar", null, function () {
+        var btn = botao(meSeguem[p.id] ? "Conectar de volta" : "Conectar", null, function () {
           btn.disabled = true;
           garantirPerfil(ctx).then(function () {
             return rest("POST", "/rest/v1/conexoes",
@@ -1484,7 +1487,7 @@
     corpo.appendChild(status);
 
     var perfisCache = null;   // null = não buscou ainda
-    var seguindoCache = {};
+    var seguindoCache = {}, meSeguemCache = {};
     function carregarPessoas() {
       if (perfisCache) return Promise.resolve();
       return Promise.all([
@@ -1493,6 +1496,10 @@
         ctx.logado
           ? getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq." +
               encodeURIComponent(ctx.sessao.id))
+          : Promise.resolve([]),
+        ctx.logado
+          ? getLista("/rest/v1/conexoes?select=seguidor_id&seguido_id=eq." +
+              encodeURIComponent(ctx.sessao.id))
           : Promise.resolve([])
       ]).then(function (r) {
         perfisCache = (r[0] || []).filter(function (p) {
@@ -1500,6 +1507,7 @@
             !(ctx.logado && p.id === ctx.sessao.id);
         });
         (r[1] || []).forEach(function (c) { seguindoCache[c.seguido_id] = true; });
+        (r[2] || []).forEach(function (c) { meSeguemCache[c.seguidor_id] = true; });
       });
     }
     document.addEventListener("hagah-abrir-pessoa", function (e) {
@@ -1509,7 +1517,14 @@
       });
     });
     function botaoSeguirPessoa(p) {
-      var btn = botao(seguindoCache[p.id] ? "Caminhando junto" : "Conectar",
+      // Caminhar junto só conta quando é mútuo: os dois conectaram.
+      function rotulo() {
+        if (seguindoCache[p.id] && meSeguemCache[p.id]) return "Caminhando junto";
+        if (seguindoCache[p.id]) return "Conectado · aguardando";
+        if (meSeguemCache[p.id]) return "Conectar de volta";
+        return "Conectar";
+      }
+      var btn = botao(rotulo(),
         seguindoCache[p.id] ? "secundario" : null, function () {
           if (!ctx.logado) {
             status.textContent = "Entre no Perfil para conectar e caminhar junto.";
@@ -1532,8 +1547,11 @@
               return;
             }
             seguindoCache[p.id] = !seguindoCache[p.id];
-            btn.textContent = seguindoCache[p.id] ? "Caminhando junto" : "Conectar";
-            status.textContent = "";
+            btn.textContent = rotulo();
+            btn.className = seguindoCache[p.id] ? "secundario" : "";
+            status.textContent = seguindoCache[p.id] && !meSeguemCache[p.id]
+              ? "Conectado. Vira Caminhar junto quando a pessoa conectar de volta."
+              : "";
           });
         });
       return btn;
@@ -1567,13 +1585,13 @@
         if(c.youtube)links.push(["YouTube",/^https?:/.test(c.youtube)?c.youtube:"https://youtube.com/"+c.youtube]);
         links.forEach(function(par){var a=el("a",null,par[0]);a.href=par[1];a.target="_blank";a.rel="noopener";a.style.marginRight="12px";contatosEl.appendChild(a);});
       });
-      getLista("/rest/v1/conexoes_contagens?select=caminham_com_ela,caminha_com_quantos&perfil_id=eq." + encodeURIComponent(p.id))
+      getLista("/rest/v1/conexoes_contagens?select=caminhando_com&perfil_id=eq." + encodeURIComponent(p.id))
         .then(function (r) {
           if (!ctx.vivo()) return;
           var c = r && r[0];
-          contagens.textContent = c
-            ? c.caminham_com_ela + " caminham com ela · caminha com " + c.caminha_com_quantos
-            : "Caminhar junto";
+          var n = c ? Number(c.caminhando_com || 0) : 0;
+          contagens.textContent = "Caminhando com " + n +
+            (n === 1 ? " pessoa" : " pessoas");
         });
       if (pessoaP.igreja && ctx.igrejaPorId[p.igreja_id]) {
         resultados.appendChild(botao("⛪ " + pessoaP.igreja, "secundario", function () {
@@ -1958,7 +1976,8 @@
     var cartao = el("div","card"); secao.appendChild(cartao);
     cartao.appendChild(el("h2",null,"🔔 Notificações"));
     cartao.appendChild(el("p","muted","Só o que você ativar. Nada vem ligado por padrão."));
-    var itens=[["graca","Reagiram ou comentaram na minha Graça de hoje"],
+    var itens=[["conexoes","Querem caminhar junto comigo (e quando vira mútuo)"],
+      ["graca","Reagiram ou comentaram na minha Graça de hoje"],
       ["comentarios_reagi","Comentaram no versículo em que reagi"],
       ["reacoes_meu_comentario","Reagiram ao meu comentário"],
       ["pastores","Postagens dos pastores da minha igreja e das que acompanho"],
