@@ -996,9 +996,14 @@
     var det = String(igreja.detalhes || "");
     var redes = el("div", "hc-acoes");
     var handles = det.match(/@[A-Za-z0-9._]+/g) || [];
+    // Também aceita instagram.com/<perfil> cadastrado nos detalhes.
+    (det.match(/instagram\.com\/([A-Za-z0-9._]+)/g) || []).forEach(function (u) {
+      var h = "@" + u.split("/")[1];
+      if (h !== "@p" && h !== "@reel" && handles.indexOf(h) < 0) handles.push(h);
+    });
     handles.filter(function (h, i) { return handles.indexOf(h) === i; })
       .forEach(function (h) {
-        var a = el("a", "secundario", "Instagram " + h);
+        var a = el("a", "hc-como-chegar", "Instagram " + h);
         a.href = "https://www.instagram.com/" + h.slice(1) + "/";
         a.target = "_blank"; a.rel = "noopener";
         redes.appendChild(a);
@@ -1006,7 +1011,7 @@
     var fbUrl = (det.match(/https?:\/\/(www\.)?facebook\.com\/[^\s)]+/) || [])[0];
     var fbNome = (det.match(/Facebook:\s*([^.]+)/) || [])[1];
     if (fbUrl) {
-      var af = el("a", "secundario", "Facebook");
+      var af = el("a", "hc-como-chegar", "Facebook");
       af.href = fbUrl; af.target = "_blank"; af.rel = "noopener";
       redes.appendChild(af);
     } else if (fbNome) {
