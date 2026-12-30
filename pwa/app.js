@@ -246,14 +246,15 @@ async function renderInicio(periodoManual) {
     const d = new Date(segunda); d.setDate(segunda.getDate() + i);
     const iso = d.toLocaleDateString("sv-SE");
     const lido = dias.includes(iso), ehHoje = iso === hojeISO();
-    return `<span class="dia-semana ${lido ? "lido" : ""} ${ehHoje ? "hoje" : ""}">${l}<i>${lido ? "●" : "○"}</i></span>`;
+    return `<span class="dia-semana ${lido ? "lido" : ""} ${ehHoje ? "hoje" : ""}" title="${iso}"><small>${l}</small><i>${lido ? "✓" : d.getDate()}</i></span>`;
   }).join("");
   const marcos = [1, 2, 3, 7, 14, 30, 60, 90, 180, 365, 730];
   const ganhas = marcos.filter((n) => total >= n).length;
   const medalhas = marcos.map((n) =>
     `<span class="selo ${total >= n ? "" : "apagado"}">${total >= n ? "🏅" : "🔒"} ${n} ${n === 1 ? "dia" : "dias"}</span>`).join(" ");
   el.innerHTML = `
-    <div class="card"><strong>🔥 ${seq} ${seq === 1 ? "dia" : "dias"} seguidos</strong>
+    <div class="card sequencia-card"><div class="sequencia-topo"><span class="sequencia-fogo">🔥</span>
+      <div><strong>${seq} ${seq === 1 ? "dia" : "dias"} seguidos</strong><br><span class="muted">${total} ${total === 1 ? "dia lido" : "dias lidos"} no total</span></div></div>
       <div class="semana">${semana}</div>
       <p class="muted">Quebrou a sequência? Recomeça sem culpa.</p></div>
     ${cont ? `<div class="card"><h2>Continuar de onde parou</h2>

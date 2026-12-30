@@ -122,3 +122,14 @@ header .titulo{flex:1;min-width:0}
 .img-controles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}
 .img-controles input{padding:0}
 @media(max-width:560px){#img-previa{width:min(100%,calc(50dvh*.8))}}
+
+.sequencia-card{background:linear-gradient(135deg,color-mix(in srgb,var(--verde) 18%,var(--cartao)),var(--cartao))}
+.sequencia-topo{display:flex;align-items:center;gap:12px}.sequencia-topo strong{font-size:22px}
+.sequencia-fogo{font-size:38px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px 0 8px}
+.dia-semana{display:grid;justify-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
+.dia-semana i{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;border:2px solid var(--borda);background:var(--cartao)}
+.dia-semana.lido{color:var(--verde)}.dia-semana.lido i{background:var(--verde);border-color:var(--verde);color:#fff;font-size:19px}
+.dia-semana.hoje{color:var(--dourado);text-decoration:none}.dia-semana.hoje i{border-color:var(--dourado);box-shadow:0 0 0 3px color-mix(in srgb,var(--dourado) 28%,transparent)}
+.dia-semana.hoje.lido i{background:var(--verde);color:#fff}
+@media(max-width:420px){.dia-semana i{width:36px;height:36px}.semana{gap:4px}}
