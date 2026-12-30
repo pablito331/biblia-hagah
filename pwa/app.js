@@ -110,6 +110,8 @@ function atualizarBotaoPerfil() {
   btn.innerHTML = avatarPerfil("foto-topo");
   btn.setAttribute("aria-label", sessao && sessao.nome ? `Perfil de ${sessao.nome}` : "Perfil");
   ligarFallbackFoto(btn);
+  if (window.HagahComunidade && HagahComunidade.atualizarBadgeNotificacoes)
+    HagahComunidade.atualizarBadgeNotificacoes(true);
 }
 // Sessão antiga (antes desta correção) só tinha id/email/token: completa
 // nome/foto buscando /auth/v1/user uma vez, sem precisar logar de novo.

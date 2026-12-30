@@ -107,6 +107,80 @@
       return r.ok && Array.isArray(r.dados) ? r.dados : null;
     });
   }
+
+  // ---------- badge do sino ----------
+  // Contagem leve (count=exact, sem baixar a lista) ao abrir, ao voltar
+  // para o app e a cada 30s com o app visível. Marcar como lida e abrir
+  // o modal também atualizam na hora, sem esperar o próximo ciclo.
+  var badgeTotal = null;
+  var badgeSessaoId = "";
+  var badgeBusca = 0;
+  var badgeUltimaBusca = 0;
+  var badgeTimer = null;
+  function pintarBadgeNotificacoes(total) {
+    badgeTotal = Math.max(0, Number(total) || 0);
+    var btn = document.getElementById("btn-notificacoes");
+    if (!btn) return;
+    var badge = document.getElementById("badge-notificacoes");
+    if (!badge) {
+      badge = el("span", "badge-notificacoes");
+      badge.id = "badge-notificacoes";
+      badge.setAttribute("aria-hidden", "true");
+      btn.appendChild(badge);
+    }
+    badge.textContent = badgeTotal > 99 ? "99+" : String(badgeTotal);
+    badge.hidden = badgeTotal <= 0;
+    var rotulo = badgeTotal <= 0 ? "Notificações"
+      : "Notificações, " + badgeTotal + (badgeTotal === 1 ? " não lida" : " não lidas");
+    btn.setAttribute("aria-label", rotulo);
+    btn.title = rotulo;
+  }
+  function atualizarBadgeNotificacoes(forcar) {
+    var sessao = lerJSON("hagah_sessao", null);
+    if (!sessao || !sessao.id || !sessao.token) {
+      badgeSessaoId = "";
+      pintarBadgeNotificacoes(0);
+      return Promise.resolve(0);
+    }
+    var agora = Date.now();
+    if (!forcar && sessao.id === badgeSessaoId && agora - badgeUltimaBusca < 2000)
+      return Promise.resolve(badgeTotal || 0);
+    badgeSessaoId = sessao.id;
+    badgeUltimaBusca = agora;
+    var busca = ++badgeBusca;
+    return rest("GET", "/rest/v1/notificacoes?select=id&perfil_id=eq." +
+      encodeURIComponent(sessao.id) + "&lida_em=is.null&limit=1", null,
+      { prefer: "count=exact" }).then(function (r) {
+        if (busca !== badgeBusca) return badgeTotal || 0;
+        var atual = lerJSON("hagah_sessao", null);
+        if (!atual || atual.id !== sessao.id) {
+          badgeSessaoId = "";
+          pintarBadgeNotificacoes(0);
+          return 0;
+        }
+        if (!r.ok) return badgeTotal || 0;
+        var total = r.total != null ? r.total
+          : (Array.isArray(r.dados) ? r.dados.length : 0);
+        pintarBadgeNotificacoes(total);
+        return total;
+      });
+  }
+  function iniciarBadgeNotificacoes() {
+    atualizarBadgeNotificacoes(true);
+    if (badgeTimer) return;
+    badgeTimer = setInterval(function () {
+      if (!document.hidden) atualizarBadgeNotificacoes(true);
+    }, 30000);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) atualizarBadgeNotificacoes(true);
+    });
+    window.addEventListener("focus", function () {
+      atualizarBadgeNotificacoes(true);
+    });
+    window.addEventListener("online", function () {
+      atualizarBadgeNotificacoes(true);
+    });
+  }
   function carregarLivros() {
     if (!livrosCache) {
       livrosCache = fetch("dados/livros.json")
@@ -1984,7 +2058,7 @@
       ["avisos_devocionais","Avisos e devocionais novos"]];
     if(modo!=="central") itens.forEach(function(par){
       var lab=el("label","hc-check");var cb=el("input");cb.type="checkbox";cb.checked=Boolean(prefs[par[0]]);
-      cb.onchange=function(){prefs[par[0]]=cb.checked;gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();carregar();};
+      cb.onchange=function(){prefs[par[0]]=cb.checked;gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();carregar();setTimeout(function(){atualizarBadgeNotificacoes(true);},900);};
       lab.appendChild(cb);lab.appendChild(document.createTextNode(" "+par[1]));cartao.appendChild(lab);
     });
     var status=el("p","muted","");status.setAttribute("role","status");
@@ -2020,10 +2094,15 @@
         if(!ctx.vivo())return;lista.innerHTML="";
         notas=notas||[];
         var naoLidas=notas.filter(function(n){return !n.lida_em;});
+        if(notas.length>=50&&naoLidas.length>=50)atualizarBadgeNotificacoes(true);
+        else pintarBadgeNotificacoes(naoLidas.length);
         if(naoLidas.length){
           var btnLidas=botao("Marcar todas como lidas ("+naoLidas.length+")","secundario",function(){
             rest("PATCH","/rest/v1/notificacoes?perfil_id=eq."+meu+"&lida_em=is.null",
-              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(carregar);
+              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(function(r){
+                if(r.ok)pintarBadgeNotificacoes(0);
+                atualizarBadgeNotificacoes(true);carregar();
+              });
           });
           lista.appendChild(btnLidas);
         }
@@ -2034,7 +2113,10 @@
           linha.appendChild(el("span","muted",n.criado_em?new Date(n.criado_em).toLocaleString("pt-BR"):""));
           if(!n.lida_em)linha.appendChild(botao("Lida","secundario",function(){
             rest("PATCH","/rest/v1/notificacoes?id=eq."+encodeURIComponent(n.id),
-              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(carregar);
+              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(function(r){
+                if(r.ok&&badgeTotal!=null)pintarBadgeNotificacoes(badgeTotal-1);
+                atualizarBadgeNotificacoes(true);carregar();
+              });
           }));
           lista.appendChild(linha);
         });
@@ -2092,12 +2174,13 @@
 
   HagahComunidade.abrirNotificacoes = function(abrirPerfil){
     estilos();
+    atualizarBadgeNotificacoes(true);
     var antigo=document.getElementById("notificacoes-modal");if(antigo)antigo.remove();
     var fundo=el("div");fundo.id="notificacoes-modal";fundo.setAttribute("role","dialog");fundo.setAttribute("aria-label","Notificações");
     fundo.style.cssText="position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.58);display:flex;align-items:flex-start;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 14px 14px";
     var caixa=el("div");caixa.style.cssText="width:min(560px,100%);max-height:88dvh;overflow:auto";
     var topo=el("div");topo.style.cssText="display:flex;justify-content:flex-end;margin-bottom:8px";
-    function fechar(){fundo.remove();document.removeEventListener("keydown",tecla);}
+    function fechar(){fundo.remove();document.removeEventListener("keydown",tecla);atualizarBadgeNotificacoes(true);}
     function tecla(e){if(e.key==="Escape")fechar();}
     document.addEventListener("keydown",tecla);
     fundo.addEventListener("click",function(e){if(e.target===fundo)fechar();});
@@ -2116,5 +2199,8 @@
   };
   HagahComunidade.render = HagahComunidade;
   HagahComunidade.renderIgrejas = renderIgrejas;
+  HagahComunidade.atualizarBadgeNotificacoes = atualizarBadgeNotificacoes;
+  HagahComunidade.iniciarBadgeNotificacoes = iniciarBadgeNotificacoes;
   window.HagahComunidade = HagahComunidade;
+  iniciarBadgeNotificacoes();
 })();
