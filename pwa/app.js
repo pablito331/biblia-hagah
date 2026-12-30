@@ -8,6 +8,12 @@ const guarda = {
   set(k, v) { try { localStorage.setItem("hagah_" + k, JSON.stringify(v)); } catch {} },
 };
 const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+// Login social além do Google: botão só aparece quando o provedor estiver
+// ligado de verdade no Supabase. Facebook aguarda o app da Meta (ID/chave
+// no painel); Instagram não tem provedor no Supabase. Ao ligar, trocar a
+// flag para true — o fluxo abaixo já está pronto.
+const LOGIN_FACEBOOK_ATIVO = false;
+const LOGIN_INSTAGRAM_ATIVO = false;
 
 let LIVROS = [];
 const cacheLivro = {};
@@ -984,8 +990,8 @@ async function renderPerfil() {
         <div class="linha"><button id="entrar">Entrar</button>
         <button class="secundario" id="criar-conta">Criar conta</button>
         <button class="secundario" id="entrar-google">Entrar com Google</button>
-        <button class="secundario" id="entrar-facebook">Entrar com Facebook</button>
-        <button class="secundario" id="entrar-instagram">Entrar com Instagram</button></div>
+        ${LOGIN_FACEBOOK_ATIVO ? `<button class="secundario" id="entrar-facebook">Entrar com Facebook</button>` : ""}
+        ${LOGIN_INSTAGRAM_ATIVO ? `<button class="secundario" id="entrar-instagram">Entrar com Instagram</button>` : ""}</div>
         <p class="muted" id="login-estado">${esc(sessionStorage.getItem("hagah-login-erro") || "Sem conta, tudo fica guardado neste aparelho.")}</p>`}
       <label>Nome<input id="perfil-nome" value="${esc(perfil.nome || (sessao && sessao.nome) || "")}"></label>
       <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade" list="perfil-cidades" autocomplete="off"></label>
@@ -1343,11 +1349,15 @@ async function renderPerfil() {
   };
   $("#entrar-google").onclick = () => entrarComProvedor("google");
   // Facebook: provedor nativo do Supabase Auth; funciona ao ligar o
-  // provedor no painel com o app da Meta (mesmo retorno do Google).
-  $("#entrar-facebook").onclick = () => entrarComProvedor("facebook");
+  // provedor no painel com o app da Meta (mesmo retorno do Google) e
+  // trocar LOGIN_FACEBOOK_ATIVO para true. Botão oculto até lá.
+  const botaoFacebook = $("#entrar-facebook");
+  if (botaoFacebook) botaoFacebook.onclick = () => entrarComProvedor("facebook");
   // Instagram: o Supabase não tem provedor Instagram e a Meta exige app
-  // próprio aprovado; sem esse cadastro, não inventa login.
-  $("#entrar-instagram").onclick = () => {
+  // próprio aprovado; sem esse cadastro, não inventa login. Botão oculto
+  // até existir caminho real (LOGIN_INSTAGRAM_ATIVO).
+  const botaoInstagram = $("#entrar-instagram");
+  if (botaoInstagram) botaoInstagram.onclick = () => {
     $("#login-estado").textContent = "Em breve.";
   };
 }
