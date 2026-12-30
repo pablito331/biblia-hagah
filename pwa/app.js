@@ -835,7 +835,7 @@ function criarImagem(texto, referencia, voltar) {
     }catch{estado.textContent="Não consegui publicar agora.";}
   };
   $("#img-compartilhar").onclick=async()=>{const blob=await gerar();
-    HagahCompartilhar.generico({titulo:ref+" — Bíblia Hagah",texto:versiculo+" — "+ref,imagem:blob});};
+    HagahCompartilhar.generico({titulo:ref+" — Bíblia Hagah",texto:versiculo+" — "+ref,imagem:blob,graca:{tipo:"foto",texto:versiculo,referencia:ref}});};
 }
 
 // ---------- Planos ----------

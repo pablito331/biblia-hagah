@@ -5,6 +5,7 @@
 // compositor/app da rede ou baixa a imagem, e a pessoa confirma lá.
 // - Facebook: abre o compositor oficial (sharer) com o texto; a imagem
 //   é baixada para anexar, pois o sharer web não recebe arquivo.
+// - Graça de hoje: publica a imagem/texto no próprio Hagah por 24h.
 // - Instagram: não há postagem web oficial; gera a imagem no formato
 //   certo (Story 1080x1920, Feed 1080x1350), copia a legenda e abre o
 //   Instagram para a pessoa publicar. No celular, "Compartilhar" do
@@ -100,7 +101,7 @@
 
   // Folha de opções. gerarImagem(formato) devolve o cartão no tamanho
   // certo; sem ele, usa a imagem pronta (feed).
-  function folha({ titulo, texto, imagem, gerarImagem }) {
+  function folha({ titulo, texto, imagem, gerarImagem, graca }) {
     return new Promise((resolve) => {
       const fundo = document.createElement("div");
       fundo.setAttribute("role", "dialog");
@@ -142,6 +143,51 @@
         return b;
       }
 
+      async function publicarGraca() {
+        const supa = window.HagahSupabase;
+        const sessao = supa && supa.sessao ? supa.sessao() : null;
+        if (!supa || !sessao || !sessao.id || !sessao.token) {
+          status.textContent = "Entre no Perfil para publicar na Graça de hoje.";
+          return;
+        }
+        const cfg = supa.config && supa.config();
+        if (!cfg) { status.textContent = "Não consegui publicar agora."; return; }
+        status.textContent = "Publicando na Graça de hoje…";
+        const dados = graca || {};
+        const blob = await imagemDe("feed");
+        let midiaUrl = null, midiaCaminho = null;
+        if (blob) {
+          const ext = (blob.type || "").includes("jpeg") ? "jpg" : "png";
+          midiaCaminho = sessao.id + "/" + Date.now() + "-compartilhar." + ext;
+          const up = await fetch(cfg.url + "/storage/v1/object/gracas-hoje/" + midiaCaminho, {
+            method: "POST",
+            headers: { apikey: cfg.anon, Authorization: "Bearer " + sessao.token,
+              "Content-Type": blob.type || "image/png" },
+            body: blob,
+          });
+          if (!up.ok) throw new Error("upload");
+          midiaUrl = cfg.url + "/storage/v1/object/public/gracas-hoje/" + midiaCaminho;
+        }
+        await supa.rest("POST", "/rest/v1/perfis", { id: sessao.id },
+          { prefer: "resolution=ignore-duplicates,return=minimal" });
+        const perfil = await supa.rest("GET",
+          "/rest/v1/perfis?select=igreja_id&id=eq." + encodeURIComponent(sessao.id));
+        const igrejaId = perfil.ok && perfil.dados && perfil.dados[0]
+          ? perfil.dados[0].igreja_id : null;
+        const r = await supa.rest("POST", "/rest/v1/gracas_hoje", {
+          perfil_id: sessao.id,
+          igreja_id: igrejaId || null,
+          tipo: blob ? "foto" : (dados.tipo || "versiculo"),
+          texto: String(dados.texto || texto || titulo || "").slice(0, 2000) || null,
+          referencia: dados.referencia || null,
+          midia_url: midiaUrl,
+          midia_caminho: midiaCaminho,
+        }, { prefer: "return=minimal" });
+        if (!r.ok) throw new Error("graca");
+        status.textContent = "Publicado na Graça de hoje por 24 horas.";
+      }
+
+      opcao("✨ Graça de hoje", publicarGraca);
       if (ehAparelhoMovel() && navigator.share) {
         opcao("📤 Compartilhar (aparelho)", async () => {
           const r = await webShare({ titulo, texto, imagem: await imagemDe("feed") });
@@ -192,9 +238,9 @@
     if (typeof document === "undefined" || !document.body) return webShare(dados);
     return folha(dados);
   }
-  function comCartao(titulo, texto, dadosCartao) {
+  function comCartao(titulo, texto, dadosCartao, graca) {
     return compartilhar({
-      titulo, texto,
+      titulo, texto, graca,
       gerarImagem: (formato) => cartao(dadosCartao, formato),
     });
   }
@@ -204,6 +250,7 @@
     versiculo: (texto, referencia, anotacao, tituloCartao, imagemUrl) => compartilhar({
       titulo: (tituloCartao || "Versículo do dia") + " — Bíblia Hagah",
       texto: `${texto} — ${referencia}${imagemUrl ? "\nImagem: YouVersion" : ""}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
+      graca: { tipo: "versiculo", texto, referencia },
       gerarImagem: async (formato) => {
         // Baixa/compartilha a própria imagem exibida (cache do navegador);
         // se a origem bloquear, cai no cartão nosso.
@@ -220,16 +267,19 @@
     devocional: ({ titulo, texto, autor, selo, referencia }) => comCartao(
       (titulo || "Devocional") + " — Bíblia Hagah",
       `${titulo ? titulo + "\n" : ""}${texto}\n— ${autor || ""}${selo ? "\n" + selo : ""}`,
-      { titulo: titulo || "Devocional de hoje", devocional: texto, autor, selo, referencia }),
+      { titulo: titulo || "Devocional de hoje", devocional: texto, autor, selo, referencia },
+      { tipo: "estudo", texto, referencia }),
     estudo: ({ titulo, texto, autor, selo, anotacao }) => comCartao(
       (titulo || "Estudo") + " — Bíblia Hagah",
       `${titulo || "Estudo"}\n${texto || ""}${autor ? "\nFonte: " + autor : ""}${selo ? "\n" + selo : ""}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
       { titulo: titulo || "Estudo",
         devocional: (texto || "") + (anotacao ? "\n\nMinha anotação: " + anotacao : ""),
-        autor, selo }),
+        autor, selo },
+      { tipo: "estudo", texto: (texto || "") + (anotacao ? "\n\nMinha anotação: " + anotacao : "") }),
     combo: ({ versiculo, referencia, titulo, texto, autor, selo }) => comCartao(
       "Versículo e devocional — Bíblia Hagah",
       `${versiculo} — ${referencia}\n\n${titulo ? titulo + "\n" : ""}${texto}\n— ${autor || ""}${selo ? "\n" + selo : ""}`,
-      { titulo: "Versículo e devocional", versiculo, referencia, devocional: texto, autor, selo }),
+      { titulo: "Versículo e devocional", versiculo, referencia, devocional: texto, autor, selo },
+      { tipo: "versiculo", texto: versiculo + "\n\n" + texto, referencia }),
   };
 })();
