@@ -45,6 +45,8 @@ const ABAS = [
   ["estudo", "🔎", "Estudo"], ["comunidade", "🤝", "Comunidade"], ["igrejas", "⛪", "Igrejas"],
 ];
 let abaAtual = "inicio";
+let mostrarAdmin = false;
+async function atualizarAcessoAdmin(){const antes=mostrarAdmin;mostrarAdmin=!!(window.HagahAdmin&&await HagahAdmin.temAcesso().catch(()=>false));if(antes!==mostrarAdmin)montarAbas();}
 // Foto/nome do Google: vêm do user_metadata da sessão Supabase e ficam
 // só neste aparelho (localStorage da sessão) — nunca sobem pra nossa nuvem.
 function fotoSegura(u) {
@@ -142,12 +144,12 @@ function completarSessao() {
         // Refresh recusado: sessão morreu de verdade — limpa e mostra login.
         guarda.set("sessao", null);
         try { sessionStorage.setItem("hagah-login-erro", "Sua sessão expirou. Entre de novo."); } catch {}
-        montarAbas(); atualizarBotaoPerfil();
+        montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin();
         if (abaAtual === "perfil") renderPerfil();
         return false;
       }
       if (atual.foto && atual.nome && atual.id) {
-        montarAbas(); atualizarBotaoPerfil();
+        montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin();
         if (abaAtual === "perfil") renderPerfil();
         return true;
       }
@@ -157,7 +159,7 @@ function completarSessao() {
           if (r.status === 401 && !atual.refresh) {
             guarda.set("sessao", null);
             try { sessionStorage.setItem("hagah-login-erro", "Sua sessão expirou. Entre de novo."); } catch {}
-            montarAbas(); atualizarBotaoPerfil();
+            montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin();
             if (abaAtual === "perfil") renderPerfil();
             return false;
           }
@@ -165,7 +167,7 @@ function completarSessao() {
           if (!u || !u.id) return false;
           salvarSessao(u, atual.token);
           garantirPerfil(u, atual.token);
-          montarAbas(); atualizarBotaoPerfil();
+          montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin();
           if (abaAtual === "perfil") renderPerfil();
           return true;
         }).catch(() => false);
@@ -175,13 +177,15 @@ function completarSessao() {
 }
 let renderToken = 0;
 function montarAbas() {
-  $("#abas").innerHTML = ABAS.map(([id, g, n]) =>
+  const abasVisiveis = mostrarAdmin ? [...ABAS, ["admin", "🛡️", "Admin"]] : ABAS;
+  $("#abas").innerHTML = abasVisiveis.map(([id, g, n]) =>
     `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("") +
     `<button data-aba="perfil" class="nav-perfil ${abaAtual === "perfil" ? "ativo" : ""}">${avatarPerfil()}<span class="nav-perfil-nome">${esc((guarda.get("sessao", null) || {}).nome || "Perfil")}</span></button>`;
   $("#abas").querySelectorAll("button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
   ligarFallbackFoto($("#abas"));
 }
 async function abrirAba(id) {
+  if(abaAtual==="admin"&&id!=="admin"&&window.HagahAdmin)HagahAdmin.travar();
   abaAtual = id;
   const meuToken = ++renderToken;
   document.querySelectorAll(".aba").forEach((s) => s.hidden = s.id !== "aba-" + id);
@@ -198,6 +202,7 @@ async function abrirAba(id) {
   }
   if (id === "comunidade" && window.HagahComunidade) HagahComunidade.render($("#aba-comunidade"));
   if (id === "igrejas" && window.HagahComunidade) HagahComunidade.renderIgrejas($("#aba-igrejas"));
+  if (id === "admin" && window.HagahAdmin) HagahAdmin.render($("#aba-admin"));
   if (id === "perfil") renderPerfil();
   window.scrollTo(0, 0);
 }
@@ -1234,7 +1239,7 @@ async function renderPerfil() {
       if (cfgS.url && cfgS.anonKey && sessao.token)
         fetch(cfgS.url.replace(/\/$/, "") + "/auth/v1/logout", { method: "POST",
           headers: { apikey: cfgS.anonKey, Authorization: "Bearer " + sessao.token } }).catch(() => {});
-      guarda.set("sessao", null); montarAbas(); atualizarBotaoPerfil(); renderPerfil();
+      guarda.set("sessao", null); montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin(); renderPerfil();
     }; return; }
   const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
   const auth = async (caminho, corpo) => {
@@ -1247,7 +1252,7 @@ async function renderPerfil() {
       salvarSessao(dados.user || {}, dados.access_token,
         { refresh: dados.refresh_token || "", expiraEm: expiraEmDe(dados) });
       garantirPerfil(dados.user, dados.access_token);
-      montarAbas(); atualizarBotaoPerfil(); renderPerfil();
+      montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin(); renderPerfil();
     } else if (r.ok) $("#login-estado").textContent =
       "Conta criada. Confira seu email para confirmar e depois entre.";
     else $("#login-estado").textContent = dados.msg || dados.message || "Não foi possível entrar agora.";
@@ -1307,7 +1312,7 @@ if (paramsRetorno.has("code")) {
         salvarSessao(d.user || {}, d.access_token,
           { refresh: d.refresh_token || "", expiraEm: expiraEmDe(d) });
         garantirPerfil(d.user, d.access_token);
-        montarAbas(); atualizarBotaoPerfil();
+        montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin();
         if (abaAtual === "perfil") renderPerfil();
       })
       .catch(() => {
@@ -1330,7 +1335,7 @@ if (location.hash.includes("access_token=")) {
     fetch(cfgG.url.replace(/\/$/, "") + "/auth/v1/user", {
       headers: { apikey: cfgG.anonKey, Authorization: "Bearer " + token } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((u) => { if (u && u.id) { salvarSessao(u, token); garantirPerfil(u, token); montarAbas(); atualizarBotaoPerfil(); if (abaAtual === "perfil") renderPerfil(); } })
+      .then((u) => { if (u && u.id) { salvarSessao(u, token); garantirPerfil(u, token); montarAbas(); atualizarBotaoPerfil(); atualizarAcessoAdmin(); if (abaAtual === "perfil") renderPerfil(); } })
       .catch(() => {});
   }
 }
@@ -1338,6 +1343,7 @@ if (location.hash.includes("access_token=")) {
 aplicarPersonalizacao();
 montarAbas();
 atualizarBotaoPerfil();
+atualizarAcessoAdmin();
 completarSessao();
 livros().then(() => abrirAba(retornoLogin ? "perfil" : "inicio")).catch(() => { $("#aba-inicio").innerHTML = "<div class='card'><p>Em breve.</p></div>"; });
 if ("serviceWorker" in navigator) {
