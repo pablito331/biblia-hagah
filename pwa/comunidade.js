@@ -117,8 +117,10 @@
   var badgeBusca = 0;
   var badgeUltimaBusca = 0;
   var badgeTimer = null;
+  var badgePintadoEm = 0;
   function pintarBadgeNotificacoes(total) {
     badgeTotal = Math.max(0, Number(total) || 0);
+    badgePintadoEm = Date.now();
     var btn = document.getElementById("btn-notificacoes");
     if (!btn) return;
     var badge = document.getElementById("badge-notificacoes");
@@ -130,6 +132,15 @@
     }
     badge.textContent = badgeTotal > 99 ? "99+" : String(badgeTotal);
     badge.hidden = badgeTotal <= 0;
+    // Estilo inline também: se o CSS vier de cache antigo, o número
+    // continua visível no PC e no celular.
+    btn.style.position = "relative";
+    btn.style.overflow = "visible";
+    badge.style.cssText = badgeTotal <= 0 ? "display:none" :
+      "display:block;position:absolute;top:-6px;right:-8px;z-index:30;" +
+      "min-width:20px;height:20px;padding:0 5px;border-radius:999px;" +
+      "background:#c62828;color:#fff;border:2px solid var(--fundo,#171a13);" +
+      "font-size:11px;font-weight:800;line-height:16px;text-align:center;pointer-events:none";
     var rotulo = badgeTotal <= 0 ? "Notificações"
       : "Notificações, " + badgeTotal + (badgeTotal === 1 ? " não lida" : " não lidas");
     btn.setAttribute("aria-label", rotulo);
@@ -148,8 +159,9 @@
     badgeSessaoId = sessao.id;
     badgeUltimaBusca = agora;
     var busca = ++badgeBusca;
+    var pintadoAoComecar = badgePintadoEm;
     return rest("GET", "/rest/v1/notificacoes?select=id&perfil_id=eq." +
-      encodeURIComponent(sessao.id) + "&lida_em=is.null&limit=1", null,
+      encodeURIComponent(sessao.id) + "&lida_em=is.null&limit=100", null,
       { prefer: "count=exact" }).then(function (r) {
         if (busca !== badgeBusca) return badgeTotal || 0;
         var atual = lerJSON("hagah_sessao", null);
@@ -159,8 +171,11 @@
           return 0;
         }
         if (!r.ok) return badgeTotal || 0;
-        var total = r.total != null ? r.total
-          : (Array.isArray(r.dados) ? r.dados.length : 0);
+        // O modal pode ter pintado a contagem real enquanto esta busca
+        // estava no ar; uma resposta antiga não apaga o número.
+        if (badgePintadoEm > pintadoAoComecar) return badgeTotal || 0;
+        var total = Math.max(r.total != null ? r.total : 0,
+          Array.isArray(r.dados) ? r.dados.length : 0);
         pintarBadgeNotificacoes(total);
         return total;
       });

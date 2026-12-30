@@ -15,8 +15,8 @@ main{display:grid;gap:12px;padding:0 12px;max-width:760px;margin:0 auto}
 button{background:var(--verde);color:#fff;border:0;border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer}
 button.secundario{background:transparent;color:var(--texto);border:1px solid var(--borda)}
 button.icone{background:transparent;color:var(--texto);font-size:20px;padding:6px}
-#btn-notificacoes{position:relative;line-height:1}
-.badge-notificacoes{position:absolute;top:-3px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#c62828;color:#fff;border:2px solid var(--fundo);font-size:11px;font-weight:800;line-height:15px;text-align:center;pointer-events:none}
+#btn-notificacoes{position:relative;line-height:1;overflow:visible}
+.badge-notificacoes{position:absolute;top:-6px;right:-8px;z-index:30;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#c62828;color:#fff;border:2px solid var(--fundo);font-size:11px;font-weight:800;line-height:15px;text-align:center;pointer-events:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{background:transparent;color:var(--texto);border:1px solid var(--borda);padding:6px 12px;font-size:13px}
 .chip.ativo{background:var(--verde);color:#fff;border-color:var(--verde)}
