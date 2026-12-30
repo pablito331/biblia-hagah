@@ -96,7 +96,7 @@
       ".hc-igreja-acoes>button,.hc-igreja-acoes>a{flex:1 1 140px;min-height:44px;text-align:center}" +
       ".hc-igreja-topo{display:flex;align-items:flex-start;gap:12px;width:100%;min-width:0}" +
       ".hc-igreja-topo .hc-nome{flex:1 1 auto;min-width:0}" +
-      ".hc-igreja-logo{width:56px;height:56px;border-radius:16px;flex:none;object-fit:cover;background:var(--fundo);border:1px solid var(--borda)}" +
+      ".hc-igreja-logo{width:56px;height:56px;border-radius:16px;flex:none;object-fit:contain;background:#fff;padding:3px;box-sizing:border-box;border:1px solid var(--borda)}" +
       ".hc-igreja-logo-iniciais{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--verde);font-size:17px;letter-spacing:.5px}" +
       ".hc-igreja-logo-grande{width:72px;height:72px;border-radius:20px;font-size:21px}" +
       ".hc-form{display:grid;gap:12px;margin-top:12px}" +
