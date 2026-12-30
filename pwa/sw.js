@@ -6,7 +6,7 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v55";
+const VERSAO = "hagah-pwa-v56";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;

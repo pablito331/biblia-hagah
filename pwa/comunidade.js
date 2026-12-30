@@ -86,7 +86,8 @@
       ".hc-expandir{background:transparent;color:var(--verde);padding:8px 2px;font-weight:600}" +
       ".hc-aviso-publico{border:1px solid var(--verde);border-radius:12px;padding:12px;margin-top:12px}" +
       ".hc-igreja{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--borda)}" +
-      ".hc-igreja .hc-nome{flex:1 1 180px;min-width:0}" +
+      ".hc-igreja .hc-nome{flex:1 1 180px;min-width:0;text-align:left}" +
+      ".hc-igreja .hc-nome .hc-expandir{display:block;width:100%;text-align:left;padding-left:0;padding-right:0}" +
       ".hc-form{display:grid;gap:12px;margin-top:12px}" +
       ".hc-form .hc-tres{display:grid;grid-template-columns:1fr 76px 76px;gap:8px}" +
       ".hc-form .hc-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
