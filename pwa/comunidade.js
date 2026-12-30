@@ -89,6 +89,7 @@
       ".hc-igreja .hc-nome{flex:1 1 180px;min-width:0;text-align:left}" +
       ".hc-igreja .hc-nome .hc-expandir{display:block;width:100%;text-align:left;padding-left:0;padding-right:0}" +
       ".hc-igreja-card{flex-direction:column;align-items:stretch;gap:10px;padding:14px 0}" +
+      ".hc-igreja-clicavel{cursor:pointer}" +
       ".hc-igreja-card .hc-nome{flex:none;width:100%}" +
       ".hc-igreja-card .selo{align-self:flex-start}" +
       ".hc-igreja-acoes{display:flex;flex-wrap:wrap;gap:8px;width:100%}" +
@@ -981,8 +982,20 @@
     return a;
   }
 
+  // Card da igreja inteiro clicável abre a página dela (sem botão
+  // "Abrir página"). No card só Seguir e Como chegar; botões/links
+  // internos (e o próprio nome) fazem só a ação deles e não disparam
+  // a abertura pelo card. "É minha igreja" fica dentro da página.
+  function cardIgrejaClicavel(card, abrir) {
+    card.classList.add("hc-igreja-clicavel");
+    card.addEventListener("click", function (e) {
+      if (e.target.closest("button,a,input,select,textarea,label")) return;
+      abrir();
+    });
+  }
+
   // ---------- página da igreja ----------
-  function paginaIgreja(ctx, corpo, igreja, voltar) {
+  function paginaIgreja(ctx, corpo, igreja, voltar, mensagem) {
     corpo.innerHTML = "";
     corpo.appendChild(botao("‹ Voltar às igrejas", "secundario", voltar));
     corpo.appendChild(el("h3", null, igreja.nome || ""));
@@ -990,12 +1003,33 @@
       igreja.denominacao, igreja.endereco].filter(Boolean).join(" · ");
     if (meta) corpo.appendChild(el("p", "muted", meta));
     if (igreja.detalhes) corpo.appendChild(el("p", null, igreja.detalhes));
+    // "É minha igreja" / "Não é mais minha igreja" só aqui dentro;
+    // no card ficam apenas Seguir e Como chegar.
+    var tipo = (ctx.vinculos && ctx.vinculos[igreja.id]) ||
+      (igreja.id === ctx.minhaIgrejaId ? "membro" : null);
+    if (tipo === "membro") corpo.appendChild(el("span", "selo", "Minha igreja"));
+    var linhaAcoes = el("div", "hc-acoes");
     var chegar = linkComoChegar(igreja);
-    if (chegar) {
-      var linhaChegar = el("div", "hc-acoes");
-      linhaChegar.appendChild(chegar);
-      corpo.appendChild(linhaChegar);
+    if (chegar) linhaAcoes.appendChild(chegar);
+    var statusPagina = el("p", "muted", mensagem || "");
+    statusPagina.setAttribute("role", "status");
+    if (ctx.logado) {
+      var redesenharPagina = function (msg) {
+        paginaIgreja(ctx, corpo, igreja, voltar, msg);
+      };
+      if (tipo === "membro") {
+        linhaAcoes.appendChild(botao("Não é mais minha igreja", "secundario", function () {
+          removerVinculo(ctx, igreja, statusPagina, redesenharPagina,
+            igreja.nome + " não é mais sua igreja.");
+        }));
+      } else {
+        linhaAcoes.appendChild(botao("É minha igreja", "secundario", function () {
+          escolherMinhaIgreja(ctx, igreja, statusPagina, redesenharPagina);
+        }));
+      }
     }
+    if (linhaAcoes.childNodes.length) corpo.appendChild(linhaAcoes);
+    corpo.appendChild(statusPagina);
 
     // Redes sociais cadastradas nos detalhes: links oficiais; postagens
     // só por embed oficial quando houver URL de página/post cadastrada.
@@ -1361,24 +1395,14 @@
           var acoesIgreja = el("div", "hc-igreja-acoes");
           var chegar = linkComoChegar(igreja);
           if (chegar) acoesIgreja.appendChild(chegar);
-          acoesIgreja.appendChild(botao("Abrir página", "secundario", function () {
-            paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
-          }));
-          if (ctx.logado) {
-            if (tipo !== "membro") {
-              acoesIgreja.appendChild(botao("É minha igreja", "secundario", function () {
-                escolherMinhaIgreja(ctx, igreja, status, desenhar);
-              }));
-            }
+          // No card só Seguir (ou Deixar de seguir) e Como chegar;
+          // "É minha igreja" fica dentro da página da igreja. Quem já
+          // é membro não precisa de Seguir aqui.
+          if (ctx.logado && tipo !== "membro") {
             if (tipo === "seguidor") {
               acoesIgreja.appendChild(botao("Deixar de seguir", "secundario", function () {
                 removerVinculo(ctx, igreja, status, desenhar,
                   "Você deixou de seguir " + igreja.nome + ".");
-              }));
-            } else if (tipo === "membro") {
-              acoesIgreja.appendChild(botao("Não é mais minha igreja", "secundario", function () {
-                removerVinculo(ctx, igreja, status, desenhar,
-                  igreja.nome + " não é mais sua igreja.");
               }));
             } else {
               acoesIgreja.appendChild(botao("Seguir", null, function () {
@@ -1387,6 +1411,9 @@
             }
           }
           linha.appendChild(acoesIgreja);
+          cardIgrejaClicavel(linha, function () {
+            paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
+          });
           lista.appendChild(linha);
         });
       }
@@ -1883,11 +1910,9 @@
             igreja.denominacao].filter(Boolean).join(" · ");
           if (meta) textos.appendChild(el("div", "muted", meta));
           linhaI.appendChild(textos);
-          var acoesBusca = el("div", "hc-igreja-acoes");
-          acoesBusca.appendChild(botao("Abrir página", "secundario", function () {
+          cardIgrejaClicavel(linhaI, function () {
             paginaIgreja(ctx, resultados, igreja, desenhar);
-          }));
-          linhaI.appendChild(acoesBusca);
+          });
           resultados.appendChild(linhaI);
         });
       }
