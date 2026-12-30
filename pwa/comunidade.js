@@ -91,7 +91,8 @@
       ".hc-form .hc-tres{display:grid;grid-template-columns:1fr 76px 76px;gap:8px}" +
       ".hc-form .hc-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
       ".hc-alvo{font-family:var(--fonte-leitura,Georgia,serif);border:1px solid var(--borda);border-radius:12px;padding:10px 12px}" +
-      ".hc-fechar{background:transparent;color:var(--muted);padding:4px 8px;font-size:16px}";
+      ".hc-fechar{background:transparent;color:var(--muted);padding:4px 8px;font-size:16px}" +
+      ".hc-como-chegar{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--borda);border-radius:12px;color:var(--texto);text-decoration:none;font-weight:600;white-space:nowrap}";
     document.head.appendChild(s);
   }
 
@@ -960,6 +961,20 @@
   }
 
 
+  // "Como chegar": abre o mapa com rota até o endereço cadastrado.
+  // Sem endereço cadastrado, o botão não aparece (nada inventado).
+  function linkComoChegar(igreja) {
+    if (!igreja || !igreja.endereco) return null;
+    var destino = [igreja.nome, igreja.endereco, igreja.cidade, igreja.estado]
+      .filter(Boolean).join(", ");
+    var a = el("a", "hc-como-chegar", "📍 Como chegar");
+    a.href = "https://www.google.com/maps/dir/?api=1&destination=" +
+      encodeURIComponent(destino);
+    a.target = "_blank"; a.rel = "noopener";
+    a.setAttribute("aria-label", "Como chegar em " + (igreja.nome || "igreja"));
+    return a;
+  }
+
   // ---------- página da igreja ----------
   function paginaIgreja(ctx, corpo, igreja, voltar) {
     corpo.innerHTML = "";
@@ -969,6 +984,12 @@
       igreja.denominacao, igreja.endereco].filter(Boolean).join(" · ");
     if (meta) corpo.appendChild(el("p", "muted", meta));
     if (igreja.detalhes) corpo.appendChild(el("p", null, igreja.detalhes));
+    var chegar = linkComoChegar(igreja);
+    if (chegar) {
+      var linhaChegar = el("div", "hc-acoes");
+      linhaChegar.appendChild(chegar);
+      corpo.appendChild(linhaChegar);
+    }
 
     // Redes sociais cadastradas nos detalhes: links oficiais; postagens
     // só por embed oficial quando houver URL de página/post cadastrada.
@@ -1121,21 +1142,114 @@
           "Escolha sua igreja e, se quiser, siga outras congregações por afinidade."));
       }
 
+      // Cidade primeiro: a lista de igrejas só aparece depois de
+      // escolher a cidade (busca de cidade + cidades cadastradas).
+      var cidadesMap = {};
+      ctx.igrejas.forEach(function (i) {
+        if (!i.cidade) return;
+        var chave = semAcento(i.cidade) + "|" + semAcento(i.estado || "");
+        if (!cidadesMap[chave]) cidadesMap[chave] = {
+          chave: chave, cidade: i.cidade, estado: i.estado || "", total: 0
+        };
+        cidadesMap[chave].total++;
+      });
+      var cidades = Object.keys(cidadesMap).map(function (k) {
+        return cidadesMap[k];
+      }).sort(function (a, b) { return a.cidade.localeCompare(b.cidade, "pt-BR"); });
+      var escolhida = ctx.cidadeIgrejas ? cidadesMap[ctx.cidadeIgrejas] : null;
+
+      if (!escolhida) {
+        corpo.appendChild(el("p", null,
+          "Primeiro escolha a cidade para ver as igrejas cadastradas nela."));
+        var buscaCidade = el("input");
+        buscaCidade.type = "search";
+        buscaCidade.placeholder = "Buscar cidade";
+        buscaCidade.setAttribute("aria-label", "Buscar cidade");
+        buscaCidade.autocomplete = "off";
+        var listaCidades = el("datalist");
+        listaCidades.id = "hc-cidades";
+        cidades.forEach(function (c) {
+          var opcao = el("option");
+          opcao.value = c.cidade;
+          listaCidades.appendChild(opcao);
+        });
+        buscaCidade.setAttribute("list", "hc-cidades");
+        var linhaCidade = el("div", "hc-acoes");
+        linhaCidade.appendChild(buscaCidade);
+        var btnLimparCidade = botao("Limpar ✕", "secundario", function () {
+          buscaCidade.value = ""; desenharCidades(); buscaCidade.focus();
+        });
+        btnLimparCidade.hidden = true;
+        linhaCidade.appendChild(btnLimparCidade);
+        corpo.appendChild(linhaCidade);
+        corpo.appendChild(listaCidades);
+        var sugestoes = el("div", "hc-acoes");
+        corpo.appendChild(sugestoes);
+        var statusCidade = el("p", "muted", mensagem || "");
+        statusCidade.setAttribute("role", "status");
+        corpo.appendChild(statusCidade);
+
+        function escolherCidade(c) {
+          ctx.cidadeIgrejas = c.chave;
+          desenhar();
+        }
+        function desenharCidades() {
+          sugestoes.innerHTML = "";
+          var q = semAcento(buscaCidade.value.trim());
+          btnLimparCidade.hidden = !buscaCidade.value;
+          var achadas = cidades.filter(function (c) {
+            if (!q) return true;
+            return semAcento(c.cidade + " " + c.estado).indexOf(q) >= 0;
+          });
+          if (!achadas.length) {
+            sugestoes.appendChild(el("p", null,
+              "Nenhuma cidade com igrejas cadastradas nessa busca ainda."));
+            return;
+          }
+          achadas.forEach(function (c) {
+            var rotulo = c.cidade + (c.estado ? "/" + c.estado : "") +
+              " (" + c.total + (c.total === 1 ? " igreja" : " igrejas") + ")";
+            sugestoes.appendChild(botao("📍 " + rotulo, "secundario", function () {
+              escolherCidade(c);
+            }));
+          });
+        }
+        buscaCidade.addEventListener("input", function () {
+          var q = semAcento(buscaCidade.value.trim());
+          var exatas = cidades.filter(function (c) {
+            return semAcento(c.cidade) === q;
+          });
+          if (exatas.length === 1) { escolherCidade(exatas[0]); return; }
+          desenharCidades();
+        });
+        buscaCidade.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter") return;
+          var q = semAcento(buscaCidade.value.trim());
+          var achada = cidades.filter(function (c) {
+            return semAcento(c.cidade + " " + c.estado).indexOf(q) >= 0;
+          })[0];
+          if (achada) escolherCidade(achada);
+        });
+        desenharCidades();
+        return;
+      }
+
+      var linhaTitulo = el("div", "hc-acoes");
+      var tituloCidade = el("strong", null, "⛪ Igrejas em " + escolhida.cidade +
+        (escolhida.estado ? "/" + escolhida.estado : ""));
+      tituloCidade.style.flex = "1 1 180px";
+      linhaTitulo.appendChild(tituloCidade);
+      linhaTitulo.appendChild(botao("Trocar cidade", "secundario", function () {
+        ctx.cidadeIgrejas = null;
+        desenhar();
+      }));
+      corpo.appendChild(linhaTitulo);
+
       var busca = el("input");
       busca.type = "search";
-      busca.placeholder = "Nome, cidade, denominação ou pastor";
-      busca.setAttribute("aria-label", "Buscar igreja por nome, cidade, denominação ou pastor");
+      busca.placeholder = "Nome, denominação ou pastor";
+      busca.setAttribute("aria-label", "Buscar igreja nesta cidade por nome, denominação ou pastor");
       busca.autocomplete = "off";
-      var cidades = {};
-      ctx.igrejas.forEach(function (i) { if (i.cidade) cidades[i.cidade] = true; });
-      var listaCidades = el("datalist");
-      listaCidades.id = "hc-cidades";
-      Object.keys(cidades).sort().forEach(function (cidade) {
-        var opcao = el("option");
-        opcao.value = cidade;
-        listaCidades.appendChild(opcao);
-      });
-      busca.setAttribute("list", "hc-cidades");
       var linhaBusca = el("div", "hc-acoes");
       linhaBusca.appendChild(busca);
       var btnLimpar = botao("Limpar ✕", "secundario", function () {
@@ -1144,7 +1258,6 @@
       btnLimpar.hidden = true;
       linhaBusca.appendChild(btnLimpar);
       corpo.appendChild(linhaBusca);
-      corpo.appendChild(listaCidades);
 
       var status = el("p", "muted", mensagem || "");
       status.setAttribute("role", "status");
@@ -1162,15 +1275,18 @@
         var q = semAcento(busca.value.trim());
         btnLimpar.hidden = !busca.value;
         var filtradas = ctx.igrejas.filter(function (i) {
+          if (semAcento(i.cidade || "") !== semAcento(escolhida.cidade) ||
+              semAcento(i.estado || "") !== semAcento(escolhida.estado)) return false;
           if (!q) return true;
-          var tudo = semAcento([i.nome, i.cidade, i.estado, i.denominacao,
+          var tudo = semAcento([i.nome, i.denominacao,
             i.endereco, i.detalhes].filter(Boolean).join(" "));
           return q.split(/\s+/).every(function (parte) {
             return tudo.indexOf(parte) >= 0;
           });
         }).slice().sort(function (a, b) { return ordem(a) - ordem(b); });
         lista.appendChild(el("p", "muted", filtradas.length +
-          (filtradas.length === 1 ? " igreja encontrada" : " igrejas encontradas")));
+          (filtradas.length === 1 ? " igreja em " : " igrejas em ") +
+          escolhida.cidade));
         if (!filtradas.length) {
           lista.appendChild(el("p", null, "Nenhuma igreja encontrada nessa busca ainda."));
           return;
@@ -1195,6 +1311,8 @@
           if (tipo === "membro") linha.appendChild(el("span", "selo", "Minha igreja"));
           else if (tipo === "seguidor") linha.appendChild(el("span", "selo", "Seguindo"));
 
+          var chegar = linkComoChegar(igreja);
+          if (chegar) linha.appendChild(chegar);
           linha.appendChild(botao("Abrir página", "secundario", function () {
             paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
           }));
