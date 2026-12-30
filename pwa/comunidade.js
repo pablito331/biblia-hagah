@@ -69,25 +69,30 @@
       ".hc-reacoes{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}" +
       ".hc-reacoes button{flex:1 1 auto;min-height:40px;padding:7px 10px;white-space:normal}" +
       ".hc-reacoes button.ativo{background:transparent!important;border-color:var(--verde);color:inherit;font-weight:800;box-shadow:inset 0 -3px 0 var(--verde)}" +
-      ".hc-acoes button{flex:1 1 120px;min-height:44px}" +
+      ".hc-acoes button,.hc-acoes>a{flex:1 1 120px;min-height:44px}" +
       ".hc-acoes button[aria-pressed='true']{border-color:var(--verde);color:var(--verde);font-weight:700}" +
       ".hc-pessoas{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}" +
       ".hc-pessoa{display:flex;align-items:center;gap:8px;border:1px solid var(--borda);border-radius:999px;padding:4px 12px 4px 4px;max-width:100%}" +
       ".hc-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}" +
       ".hc-iniciais{width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--fundo);border:1px solid var(--borda);font-size:11px;font-weight:700;color:var(--verde)}" +
       ".hc-comentarios{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}" +
-      ".hc-comentario{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--borda);border-radius:12px;padding:10px 12px}" +
+      ".hc-comentario{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--borda);border-radius:12px;padding:10px 12px}" +
       ".hc-comentario .hc-avatar,.hc-comentario .hc-iniciais{width:36px;height:36px}" +
       ".hc-quem{font-weight:700;font-size:14px}" +
       ".hc-detalhe{font-size:12px;color:var(--muted)}" +
       ".hc-texto{white-space:pre-wrap;margin-top:2px}" +
       ".hc-curtir-comentario{background:transparent;color:var(--muted);padding:6px 2px;font-weight:600;min-height:36px}" +
       ".hc-curtir-comentario[aria-pressed='true']{color:var(--verde)}" +
-      ".hc-expandir{background:transparent;color:var(--verde);padding:8px 2px;font-weight:600}" +
+      ".hc-expandir{background:transparent;color:var(--verde);padding:8px 2px;font-weight:600;text-align:left}" +
       ".hc-aviso-publico{border:1px solid var(--verde);border-radius:12px;padding:12px;margin-top:12px}" +
       ".hc-igreja{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--borda)}" +
       ".hc-igreja .hc-nome{flex:1 1 180px;min-width:0;text-align:left}" +
       ".hc-igreja .hc-nome .hc-expandir{display:block;width:100%;text-align:left;padding-left:0;padding-right:0}" +
+      ".hc-igreja-card{flex-direction:column;align-items:stretch;gap:10px;padding:14px 0}" +
+      ".hc-igreja-card .hc-nome{flex:none;width:100%}" +
+      ".hc-igreja-card .selo{align-self:flex-start}" +
+      ".hc-igreja-acoes{display:flex;flex-wrap:wrap;gap:8px;width:100%}" +
+      ".hc-igreja-acoes>button,.hc-igreja-acoes>a{flex:1 1 140px;min-height:44px;text-align:center}" +
       ".hc-form{display:grid;gap:12px;margin-top:12px}" +
       ".hc-form .hc-tres{display:grid;grid-template-columns:1fr 76px 76px;gap:8px}" +
       ".hc-form .hc-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
@@ -1334,7 +1339,7 @@
           return;
         }
         filtradas.forEach(function (igreja) {
-          var linha = el("div", "hc-igreja");
+          var linha = el("div", "hc-igreja hc-igreja-card");
           var textos = el("span", "hc-nome");
           var nomeBtn = botao(igreja.nome || "", "hc-expandir", function () {
             paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
@@ -1353,33 +1358,35 @@
           if (tipo === "membro") linha.appendChild(el("span", "selo", "Minha igreja"));
           else if (tipo === "seguidor") linha.appendChild(el("span", "selo", "Seguindo"));
 
+          var acoesIgreja = el("div", "hc-igreja-acoes");
           var chegar = linkComoChegar(igreja);
-          if (chegar) linha.appendChild(chegar);
-          linha.appendChild(botao("Abrir página", "secundario", function () {
+          if (chegar) acoesIgreja.appendChild(chegar);
+          acoesIgreja.appendChild(botao("Abrir página", "secundario", function () {
             paginaIgreja(ctx, corpo, igreja, function () { desenhar(); });
           }));
           if (ctx.logado) {
             if (tipo !== "membro") {
-              linha.appendChild(botao("É minha igreja", "secundario", function () {
+              acoesIgreja.appendChild(botao("É minha igreja", "secundario", function () {
                 escolherMinhaIgreja(ctx, igreja, status, desenhar);
               }));
             }
             if (tipo === "seguidor") {
-              linha.appendChild(botao("Deixar de seguir", "secundario", function () {
+              acoesIgreja.appendChild(botao("Deixar de seguir", "secundario", function () {
                 removerVinculo(ctx, igreja, status, desenhar,
                   "Você deixou de seguir " + igreja.nome + ".");
               }));
             } else if (tipo === "membro") {
-              linha.appendChild(botao("Não é mais minha igreja", "secundario", function () {
+              acoesIgreja.appendChild(botao("Não é mais minha igreja", "secundario", function () {
                 removerVinculo(ctx, igreja, status, desenhar,
                   igreja.nome + " não é mais sua igreja.");
               }));
             } else {
-              linha.appendChild(botao("Seguir", null, function () {
+              acoesIgreja.appendChild(botao("Seguir", null, function () {
                 seguirIgreja(ctx, igreja, status, desenhar);
               }));
             }
           }
+          linha.appendChild(acoesIgreja);
           lista.appendChild(linha);
         });
       }
@@ -1867,7 +1874,7 @@
       if (igrejas.length) {
         resultados.appendChild(el("h3", null, "Igrejas"));
         igrejas.forEach(function (igreja) {
-          var linhaI = el("div", "hc-igreja");
+          var linhaI = el("div", "hc-igreja hc-igreja-card");
           var textos = el("span", "hc-nome");
           textos.appendChild(botao(igreja.nome || "", "hc-expandir", function () {
             paginaIgreja(ctx, resultados, igreja, desenhar);
@@ -1876,9 +1883,11 @@
             igreja.denominacao].filter(Boolean).join(" · ");
           if (meta) textos.appendChild(el("div", "muted", meta));
           linhaI.appendChild(textos);
-          linhaI.appendChild(botao("Abrir página", "secundario", function () {
+          var acoesBusca = el("div", "hc-igreja-acoes");
+          acoesBusca.appendChild(botao("Abrir página", "secundario", function () {
             paginaIgreja(ctx, resultados, igreja, desenhar);
           }));
+          linhaI.appendChild(acoesBusca);
           resultados.appendChild(linhaI);
         });
       }

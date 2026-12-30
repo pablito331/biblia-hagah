@@ -141,3 +141,20 @@ header .titulo{flex:1;min-width:0}
 .sequencia-topo{justify-content:center}
 .semana{max-width:560px;margin-left:auto;margin-right:auto}
 .sequencia-card p{margin-bottom:2px}
+
+/* Auditoria de alinhamento/espaço (2026-12-30) */
+.card{text-align:left;overflow-wrap:break-word}
+.card .muted,.resultado,.hc-nome{overflow-wrap:anywhere}
+img{max-width:100%}
+button{line-height:1.25}
+.linha>button,.linha>a{min-height:44px}
+.chips>button{min-height:38px}
+header>button{flex:none}
+.titulo{min-width:0;overflow-wrap:anywhere}
+.barra select{flex:1 1 90px;min-width:0}
+.barra>button{min-height:40px}
+.grade .card{height:100%}
+.resultado{text-align:left;line-height:1.45}
+.f-item,.f-corpo{overflow-wrap:anywhere}
+input,select,textarea{min-width:0}
+label{min-width:0}
