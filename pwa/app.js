@@ -743,7 +743,7 @@ function criarImagem(texto, referencia, voltar) {
     <div id="img-previa" role="img" aria-label="${esc(versiculo)} — ${esc(ref)}">
       <div class="img-veu"></div><div class="img-texto" title="Arraste para reposicionar">“${esc(versiculo)}”</div>
       <div class="img-ref" title="Arraste para reposicionar">${esc(ref)}</div>
-      <div class="img-credito"></div><div class="img-assinatura">הגה · Bíblia Hagah</div></div>
+      <div class="img-rodape"><span class="img-credito"></span><span class="img-assinatura">הגה · Bíblia Hagah</span></div></div>
     <p class="muted img-dica">Arraste o versículo e a referência para onde quiser.</p>
     <div class="img-galeria" id="img-galeria"><span class="muted">Carregando paisagens…</span></div>
     <div class="linha img-opcoes"><label class="chip img-foto-propria">📷 Minha foto<input id="img-arquivo" type="file" accept="image/*" hidden></label>
@@ -776,7 +776,7 @@ function criarImagem(texto, referencia, voltar) {
     folha.querySelectorAll("[data-fundo]").forEach(b=>b.classList.toggle("ativo",!imagem&&Number(b.dataset.fundo)===fundo));
   };
   const arrastar=(el,pos)=>{el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);
-    const mover=ev=>{const r=previa.getBoundingClientRect();pos.x=Math.max(8,Math.min(92,(ev.clientX-r.left)/r.width*100));pos.y=Math.max(6,Math.min(92,(ev.clientY-r.top)/r.height*100));aplicar();};
+    const mover=ev=>{const r=previa.getBoundingClientRect();pos.x=Math.max(8,Math.min(92,(ev.clientX-r.left)/r.width*100));pos.y=Math.max(6,Math.min(86,(ev.clientY-r.top)/r.height*100));aplicar();};
     const soltar=()=>{el.removeEventListener("pointermove",mover);el.removeEventListener("pointerup",soltar);};
     el.addEventListener("pointermove",mover);el.addEventListener("pointerup",soltar);});};
   arrastar(elTexto,posTexto);arrastar(elRef,posRef);aplicar();
@@ -814,9 +814,20 @@ function criarImagem(texto, referencia, voltar) {
     for(const linha of linhas){ctx.fillText(linha,W*posTexto.x/100,y);y+=tam*1.38;}
     ctx.font=`700 ${W*.042*Math.max(.8,escala)}px ${fontes[fonte][1]}`;
     ctx.fillText(ref,W*posRef.x/100,H*posRef.y/100);
-    ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.font=`${W*.024}px sans-serif`;ctx.textAlign="left";
-    if(credito)ctx.fillText(credito,W*.035,H-W*.075);
-    ctx.textAlign="center";ctx.font=`${W*.028}px sans-serif`;ctx.fillText("הגה · Bíblia Hagah",W/2,H-W*.04);
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    const rodapeH=W*.105,grad=ctx.createLinearGradient(0,H-rodapeH,0,H);
+    grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(1,"rgba(0,0,0,.42)");
+    ctx.fillStyle=grad;ctx.fillRect(0,H-rodapeH,W,rodapeH);
+    ctx.fillStyle=!imagem&&fundo===5?"#451a03":"#fffdf7";
+    ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=5;ctx.shadowOffsetY=1;
+    ctx.textBaseline="alphabetic";
+    ctx.font=`600 ${W*.027}px sans-serif`;ctx.textAlign="right";
+    ctx.fillText("הגה · Bíblia Hagah",W*.962,H-W*.032);
+    if(credito){ctx.font=`${W*.021}px sans-serif`;ctx.textAlign="left";
+      const larguraMax=W*.62;let texto=credito;
+      while(ctx.measureText(texto).width>larguraMax&&texto.length>8)texto=texto.slice(0,-2);
+      if(texto!==credito)texto=texto.trimEnd()+"…";
+      ctx.fillText(texto,W*.038,H-W*.032);}
   };
   const gerar=()=>new Promise(res=>{const c=document.createElement("canvas");
     c.width=formatos[formato][1];c.height=formatos[formato][2];desenhar(c);c.toBlob(res,"image/png");});
