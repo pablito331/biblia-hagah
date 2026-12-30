@@ -1920,6 +1920,60 @@
   }
 
 
+
+  function secaoMomentos(ctx, secao) {
+    if (!ctx.logado) return;
+    var cartao=el("div","card");secao.appendChild(cartao);
+    cartao.appendChild(el("h2",null,"Momentos da caminhada"));
+    var fileira=el("div");fileira.style.cssText="display:flex;gap:14px;overflow-x:auto;padding:8px 2px";
+    var detalhe=el("div");cartao.appendChild(fileira);cartao.appendChild(detalhe);
+    function circulo(rotulo,foto,emoji,acao){
+      var b=botao("","secundario",acao);b.style.cssText="display:grid;justify-items:center;gap:5px;border:0;background:none;min-width:72px";
+      var c=el("span",null,foto?"":emoji);
+      c.style.cssText="width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:27px;border:3px solid var(--dourado);background:var(--cartao);overflow:hidden";
+      if(foto){var img=el("img");img.src=foto;img.alt="";img.referrerPolicy="no-referrer";img.style.cssText="width:100%;height:100%;object-fit:cover";c.appendChild(img);}
+      b.appendChild(c);var n=el("span",null,rotulo);n.style.cssText="font-size:12px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";b.appendChild(n);
+      fileira.appendChild(b);
+    }
+    function mostrar(titulo,linhas){
+      detalhe.innerHTML="";detalhe.appendChild(el("h3",null,titulo));
+      if(!linhas.length)detalhe.appendChild(el("p","muted","Nada recente por aqui ainda."));
+      linhas.forEach(function(t){var d=el("div","hc-igreja");d.appendChild(el("span","hc-nome",t));detalhe.appendChild(d);});
+    }
+    Promise.all([
+      getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq."+encodeURIComponent(ctx.sessao.id)),
+      getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+encodeURIComponent(ctx.sessao.id))
+    ]).then(function(r){
+      var pessoas=(r[0]||[]).map(function(x){return x.seguido_id;});
+      var igrejas=(r[1]||[]).map(function(x){return x.igreja_id;});
+      if(!pessoas.length&&!igrejas.length){secao.innerHTML="";return;}
+      var pedidos=[pessoas.length?getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto,mapa_personalizacao&id=in.("+pessoas.join(",")+")"):Promise.resolve([])];
+      return Promise.all(pedidos).then(function(rr){
+        (rr[0]||[]).filter(function(p){return p.mostrar_nome&&p.nome;}).forEach(function(p){
+          var foto=permissao(p,"mostrar_foto")||p.mostrar_foto?p.foto_url:"";
+          circulo(p.nome,foto,"👤",function(){
+            detalhe.innerHTML="Carregando…";
+            getLista("/rest/v1/comentarios_dia?select=texto,data,criado_em&perfil_id=eq."+encodeURIComponent(p.id)+"&status_moderacao=eq.publicado&order=criado_em.desc&limit=10")
+            .then(function(cs){mostrar(p.nome,(cs||[]).map(function(c){return "💬 "+c.texto;}));});
+          });
+        });
+        igrejas.forEach(function(id){
+          var ig=ctx.igrejaPorId[id];if(!ig)return;
+          circulo(ig.nome,"","⛪",function(){
+            detalhe.innerHTML="Carregando…";
+            Promise.all([
+              getLista("/rest/v1/avisos?select=titulo,texto,criado_em&igreja_id=eq."+encodeURIComponent(id)+"&pausado=eq.false&order=criado_em.desc&limit=10"),
+              getLista("/rest/v1/devocionais?select=titulo,autor_nome,criado_em&igreja_id=eq."+encodeURIComponent(id)+"&status=eq.aprovado&order=criado_em.desc&limit=10")
+            ]).then(function(x){
+              mostrar(ig.nome,[].concat((x[0]||[]).map(function(a){return "📣 "+(a.titulo||a.texto);}),
+                (x[1]||[]).map(function(d){return "📖 "+d.titulo+(d.autor_nome?" · "+d.autor_nome:"");})));
+            });
+          });
+        });
+      });
+    }).catch(function(){secao.innerHTML="";});
+  }
+
   function secaoNotificacoes(ctx, secao) {
     if (!ctx.logado) return;
     var prefs = lerJSON("hagah_notif_prefs", {});
@@ -2012,6 +2066,7 @@
     var gen = ++geracao;
     var ctx = novoContexto(raiz, gen);
     raiz.innerHTML = "";
+    var secaoMomentosEl = el("div");
     var secaoNotifEl = el("div");
     var secaoBuscaEl = el("div");
     var secaoVersiculo = el("div");
@@ -2019,6 +2074,7 @@
     var secaoSugestoesEl = el("div");
     var secaoDevocionalEl = el("div");
     var secaoModeracaoEl = el("div");
+    raiz.appendChild(secaoMomentosEl);
     raiz.appendChild(secaoNotifEl);
     raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
@@ -2027,6 +2083,7 @@
     raiz.appendChild(secaoDevocionalEl);
     raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
+      secaoMomentos(ctx, secaoMomentosEl);
       secaoNotificacoes(ctx, secaoNotifEl);
       secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
