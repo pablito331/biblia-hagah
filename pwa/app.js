@@ -186,8 +186,11 @@ function completarSessao() {
 let renderToken = 0;
 function montarAbas() {
   const abasVisiveis = mostrarAdmin ? [...ABAS, ["admin", "🛡️", "Admin"]] : ABAS;
+  // Com Admin são 7 abas no rodapé: a classe espreme fonte/ícone só nesse
+  // caso, pra caber tudo na tela do celular sem cortar o Admin.
+  $("#abas").classList.toggle("muitas-abas", mostrarAdmin);
   $("#abas").innerHTML = abasVisiveis.map(([id, g, n]) =>
-    `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span>${n}</button>`).join("") +
+    `<button data-aba="${id}" class="${id === abaAtual ? "ativo" : ""}"><span class="glifo">${g}</span><span class="rotulo">${n}</span></button>`).join("") +
     `<button data-aba="perfil" class="nav-perfil ${abaAtual === "perfil" ? "ativo" : ""}">${avatarPerfil()}<span class="nav-perfil-nome">${esc((guarda.get("sessao", null) || {}).nome || "Perfil")}</span></button>`;
   $("#abas").querySelectorAll("button").forEach((b) => b.onclick = () => abrirAba(b.dataset.aba));
   ligarFallbackFoto($("#abas"));
