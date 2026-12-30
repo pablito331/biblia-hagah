@@ -234,7 +234,8 @@
       igrejaPorId: {},
       meuPerfil: null,
       vinculos: {},           // igreja_id -> "membro" | "seguidor"
-      minhaIgrejaId: null,
+      minhasIgrejasIds: [],   // todas onde é membro (matriz + núcleo)
+      minhaIgrejaId: null,    // principal (perfis.igreja_id), compat.
       papeis: [],
       perfilGarantido: null,  // Promise, uma vez por tela
       redesenharListas: null, // callback do cartão do dia (troca de igreja)
@@ -246,11 +247,29 @@
     return i ? i.nome : "";
   }
   function atualizarMinhaIgreja(ctx) {
-    var membro = null;
-    Object.keys(ctx.vinculos).forEach(function (id) {
-      if (ctx.vinculos[id] === "membro") membro = id;
+    // Membro de várias ao mesmo tempo: matriz no domingo, núcleo na
+    // semana. Nenhuma rebaixa a outra.
+    ctx.minhasIgrejasIds = Object.keys(ctx.vinculos).filter(function (id) {
+      return ctx.vinculos[id] === "membro";
     });
-    ctx.minhaIgrejaId = membro || (ctx.meuPerfil && ctx.meuPerfil.igreja_id) || null;
+    var principal = ctx.meuPerfil && ctx.meuPerfil.igreja_id;
+    ctx.minhaIgrejaId =
+      (principal && ctx.minhasIgrejasIds.indexOf(principal) >= 0)
+        ? principal
+        : (ctx.minhasIgrejasIds[0] || principal || null);
+  }
+  // É uma das minhas igrejas? Vale a própria, a mãe de um núcleo meu
+  // e o núcleo da minha matriz.
+  function ehMinhaIgreja(ctx, igrejaId) {
+    if (!igrejaId) return false;
+    if (ctx.minhasIgrejasIds.indexOf(igrejaId) >= 0) return true;
+    var igreja = ctx.igrejaPorId[igrejaId];
+    if (igreja && igreja.igreja_mae_id &&
+        ctx.minhasIgrejasIds.indexOf(igreja.igreja_mae_id) >= 0) return true;
+    return ctx.minhasIgrejasIds.some(function (id) {
+      var minha = ctx.igrejaPorId[id];
+      return minha && minha.igreja_mae_id === igrejaId;
+    });
   }
   // A linha em perfis pode ainda não existir (conta nova): cria a própria
   // antes de curtir/comentar/vincular, senão a chave estrangeira recusa.
@@ -300,7 +319,7 @@
       aparecerSugestoes: permissao(p, "aparecer_sugestoes"),
       compartilharVersiculos: permissao(p, "compartilhar_versiculos"),
       compartilharComentarios: permissao(p, "compartilhar_comentarios"),
-      minhaIgreja: Boolean(ctx.minhaIgrejaId && p && p.igreja_id === ctx.minhaIgrejaId),
+      minhaIgreja: Boolean(p && ehMinhaIgreja(ctx, p.igreja_id)),
       souEu: Boolean(ctx.logado && perfilId === ctx.sessao.id)
     };
   }
@@ -891,10 +910,15 @@
     if (aviso.audiencia === "todos" || aviso.audiencia === "geral" || !aviso.igreja_id) {
       return true;
     }
-    var tipo = ctx.vinculos[aviso.igreja_id];
-    if (aviso.audiencia === "membros") return tipo === "membro";
+    var tipos = [ctx.vinculos[aviso.igreja_id]];
+    // Quem é do núcleo também recebe o aviso da matriz.
+    Object.keys(ctx.vinculos).forEach(function (id) {
+      var i = ctx.igrejaPorId[id];
+      if (i && i.igreja_mae_id === aviso.igreja_id) tipos.push(ctx.vinculos[id]);
+    });
+    if (aviso.audiencia === "membros") return tipos.indexOf("membro") >= 0;
     if (aviso.audiencia === "membros_seguidores") {
-      return tipo === "membro" || tipo === "seguidor";
+      return tipos.indexOf("membro") >= 0 || tipos.indexOf("seguidor") >= 0;
     }
     return false;
   }
@@ -1101,7 +1125,7 @@
     // "É minha igreja" / "Não é mais minha igreja" só aqui dentro;
     // no card ficam apenas Seguir e Como chegar.
     var tipo = (ctx.vinculos && ctx.vinculos[igreja.id]) ||
-      (igreja.id === ctx.minhaIgrejaId ? "membro" : null);
+      (ctx.minhasIgrejasIds.indexOf(igreja.id) >= 0 ? "membro" : null);
     if (tipo === "membro") corpo.appendChild(el("span", "selo", "Minha igreja"));
     var linhaAcoes = el("div", "hc-acoes");
     var chegar = linkComoChegar(igreja);
@@ -1151,7 +1175,7 @@
         topoF.appendChild(textosF);
         linhaF.appendChild(topoF);
         var tipoF = ctx.vinculos[filial.id] ||
-          (filial.id === ctx.minhaIgrejaId ? "membro" : null);
+          (ctx.minhasIgrejasIds.indexOf(filial.id) >= 0 ? "membro" : null);
         if (tipoF === "membro") linhaF.appendChild(el("span", "selo", "Minha igreja"));
         else if (tipoF === "seguidor") linhaF.appendChild(el("span", "selo", "Seguindo"));
         var acoesF = el("div", "hc-igreja-acoes");
@@ -1161,6 +1185,9 @@
           var redesenharMae = function (msg) {
             paginaIgreja(ctx, corpo, igreja, voltar, msg);
           };
+          acoesF.appendChild(botao("É minha igreja", "secundario", function () {
+            escolherMinhaIgreja(ctx, filial, statusPagina, redesenharMae);
+          }));
           if (tipoF === "seguidor") {
             acoesF.appendChild(botao("Deixar de seguir", "secundario", function () {
               removerVinculo(ctx, filial, statusPagina, redesenharMae,
@@ -1363,10 +1390,13 @@
       if (!ctx.logado) {
         corpo.appendChild(el("p", "muted",
           "Entre no Perfil para escolher sua igreja e seguir outras congregações."));
-      } else if (ctx.minhaIgrejaId) {
+      } else if (ctx.minhasIgrejasIds.length) {
         corpo.appendChild(el("p", "muted",
-          "Sua igreja: " + (nomeIgreja(ctx, ctx.minhaIgrejaId) || "") +
-          ". Você também pode seguir outras congregações por afinidade."));
+          (ctx.minhasIgrejasIds.length > 1 ? "Suas igrejas: " : "Sua igreja: ") +
+          ctx.minhasIgrejasIds.map(function (id) {
+            return nomeIgreja(ctx, id);
+          }).filter(Boolean).join(" · ") +
+          ". Pode ser da matriz e do núcleo ao mesmo tempo."));
       } else {
         corpo.appendChild(el("p", "muted",
           "Escolha sua igreja e, se quiser, siga outras congregações por afinidade."));
@@ -1496,7 +1526,7 @@
       corpo.appendChild(status);
 
       function ordem(i) {
-        if (ctx.vinculos[i.id] === "membro" || i.id === ctx.minhaIgrejaId) return 0;
+        if (ctx.vinculos[i.id] === "membro" || ehMinhaIgreja(ctx, i.id)) return 0;
         if (ctx.vinculos[i.id] === "seguidor") return 1;
         return 2;
       }
@@ -1545,7 +1575,7 @@
           linha.appendChild(topo);
 
           var tipo = ctx.vinculos[igreja.id] ||
-            (igreja.id === ctx.minhaIgrejaId ? "membro" : null);
+            (ctx.minhasIgrejasIds.indexOf(igreja.id) >= 0 ? "membro" : null);
           if (tipo === "membro") linha.appendChild(el("span", "selo", "Minha igreja"));
           else if (tipo === "seguidor") linha.appendChild(el("span", "selo", "Seguindo"));
 
@@ -1605,33 +1635,30 @@
     });
   }
   function escolherMinhaIgreja(ctx, igreja, status, redesenhar) {
-    var anterior = null;
-    Object.keys(ctx.vinculos).forEach(function (id) {
-      if (ctx.vinculos[id] === "membro" && id !== igreja.id) anterior = id;
+    // Soma, não troca: pode ser da matriz e do núcleo ao mesmo tempo.
+    var jaTinhaOutra = ctx.minhasIgrejasIds.some(function (id) {
+      return id !== igreja.id;
     });
-    // A igreja anterior vira seguida (não some dos avisos dela).
-    var passo = anterior
-      ? rest("PATCH", "/rest/v1/vinculos_igreja?perfil_id=eq." +
-          encodeURIComponent(ctx.sessao.id) + "&igreja_id=eq." +
-          encodeURIComponent(anterior), { tipo: "seguidor" })
-      : Promise.resolve({ ok: true });
-    passo.then(function () {
-      return upsertVinculo(ctx, igreja.id, "membro");
-    }).then(function (r) {
+    upsertVinculo(ctx, igreja.id, "membro").then(function (r) {
       if (!r.ok) throw new Error("vinculo");
+      // Principal (perfis.igreja_id) só define se ainda não houver uma.
+      if (ctx.meuPerfil && ctx.meuPerfil.igreja_id) return { ok: true };
       return rest("PATCH", "/rest/v1/perfis?id=eq." +
         encodeURIComponent(ctx.sessao.id), { igreja_id: igreja.id });
     }).then(function (r) {
       if (!ctx.vivo()) return;
       if (!r.ok) { status.textContent = "Não consegui guardar agora. Tente de novo."; return; }
-      if (anterior) ctx.vinculos[anterior] = "seguidor";
       ctx.vinculos[igreja.id] = "membro";
-      if (ctx.meuPerfil) ctx.meuPerfil.igreja_id = igreja.id;
-      var perfilLocal = lerJSON("hagah_perfil", {});
-      perfilLocal.igreja = igreja.nome; perfilLocal.igrejaId = igreja.id;
-      if (!perfilLocal.cidade && igreja.cidade) perfilLocal.cidade = igreja.cidade;
-      gravarJSON("hagah_perfil", perfilLocal);
-      depoisDeVinculo(ctx, redesenhar, igreja.nome + " agora é sua igreja.");
+      if (ctx.meuPerfil && !ctx.meuPerfil.igreja_id) {
+        ctx.meuPerfil.igreja_id = igreja.id;
+        var perfilLocal = lerJSON("hagah_perfil", {});
+        perfilLocal.igreja = igreja.nome; perfilLocal.igrejaId = igreja.id;
+        if (!perfilLocal.cidade && igreja.cidade) perfilLocal.cidade = igreja.cidade;
+        gravarJSON("hagah_perfil", perfilLocal);
+      }
+      depoisDeVinculo(ctx, redesenhar, jaTinhaOutra
+        ? igreja.nome + " também é sua igreja."
+        : igreja.nome + " agora é sua igreja.");
     }).catch(function () {
       if (ctx.vivo()) status.textContent = "Não consegui guardar agora. Tente de novo.";
     });
@@ -1643,8 +1670,13 @@
       .then(function (r) {
         if (!r.ok) throw new Error("vinculo");
         if (ctx.meuPerfil && ctx.meuPerfil.igreja_id === igreja.id) {
+          // Outra igreja minha vira a principal; sem outra, limpa.
+          var outra = ctx.minhasIgrejasIds.filter(function (id) {
+            return id !== igreja.id;
+          })[0] || null;
+          ctx.novaPrincipalId = outra;
           return rest("PATCH", "/rest/v1/perfis?id=eq." +
-            encodeURIComponent(ctx.sessao.id), { igreja_id: null });
+            encodeURIComponent(ctx.sessao.id), { igreja_id: outra });
         }
         return { ok: true };
       })
@@ -1653,7 +1685,7 @@
         if (!r.ok) { status.textContent = "Não consegui guardar agora. Tente de novo."; return; }
         delete ctx.vinculos[igreja.id];
         if (ctx.meuPerfil && ctx.meuPerfil.igreja_id === igreja.id) {
-          ctx.meuPerfil.igreja_id = null;
+          ctx.meuPerfil.igreja_id = ctx.novaPrincipalId || null;
         }
         depoisDeVinculo(ctx, redesenhar, mensagem);
       })
@@ -1819,7 +1851,7 @@
         return p.id !== ctx.sessao.id && p.mostrar_nome && p.nome &&
           permissao(p, "aparecer_sugestoes") && !seguindo[p.id] && !fechadas[p.id];
       }).map(function (p) {
-        var mesmaIgreja = Boolean(ctx.minhaIgrejaId && p.igreja_id === ctx.minhaIgrejaId);
+        var mesmaIgreja = ehMinhaIgreja(ctx, p.igreja_id);
         var mesmaCidade = Boolean(minhaCidade && p.cidade &&
           semAcento(p.cidade) === minhaCidade);
         return { perfil: p, mesmaIgreja: mesmaIgreja, mesmaCidade: mesmaCidade };

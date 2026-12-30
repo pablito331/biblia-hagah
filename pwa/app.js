@@ -991,6 +991,7 @@ async function renderPerfil() {
       <label>Cidade<input id="perfil-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade" list="perfil-cidades" autocomplete="off"></label>
       <datalist id="perfil-cidades"></datalist>
       <label>Minha igreja<input id="perfil-igreja" value="${esc(perfil.igreja || "")}" placeholder="Digite para buscar nas cadastradas" autocomplete="off"></label>
+      <div id="perfil-minhas-igrejas"></div>
       <div id="perfil-igrejas-sugestoes"></div>
       <p class="muted" id="perfil-estado"></p>
             <button id="perfil-salvar">Salvar perfil</button></div>
@@ -1130,19 +1131,61 @@ async function renderPerfil() {
   // sincroniza com a conta (perfis.igreja_id + vínculo membro), igual à lupa.
   let igrejasCadastradas = [];
   let igrejaEscolhidaId = perfil.igrejaId || "";
+  let igrejaPrincipalId = perfil.igrejaId || "";
+  let minhasIgrejasIdsP = []; // matriz + núcleo, todas onde é membro
+  const desenharMinhasIgrejas = () => {
+    const caixa = $("#perfil-minhas-igrejas"); if (!caixa) return;
+    const minhas = minhasIgrejasIdsP
+      .map((id) => igrejasCadastradas.find((i) => i.id === id)).filter(Boolean);
+    caixa.innerHTML = minhas.length
+      ? `<p class="muted">${minhas.length > 1 ? "Minhas igrejas" : "Minha igreja"} ` +
+        `(pode ser da matriz e do núcleo ao mesmo tempo):</p>` +
+        minhas.map((i) => {
+          const mae = i.igreja_mae_id &&
+            igrejasCadastradas.find((x) => x.id === i.igreja_mae_id);
+          return `<div class="linha" style="align-items:center;gap:8px;margin:4px 0">` +
+            `<span style="flex:1">⛪ ${esc(i.nome)}` +
+            (mae ? ` <span class="muted">· congregação de ${esc(mae.nome)}</span>` : "") +
+            (i.id === igrejaPrincipalId ? ` <span class="muted">· principal</span>` : "") +
+            `</span><button type="button" class="secundario" data-remover-minha="${esc(i.id)}">Não é mais minha</button></div>`;
+        }).join("")
+      : "";
+    caixa.querySelectorAll("[data-remover-minha]").forEach((b) => b.onclick = async () => {
+      if (!sessao || !window.HagahSupabase || !HagahSupabase.rest) return;
+      const id = b.dataset.removerMinha;
+      const r = await HagahSupabase.rest("DELETE",
+        "/rest/v1/vinculos_igreja?perfil_id=eq." + encodeURIComponent(sessao.id) +
+        "&igreja_id=eq." + encodeURIComponent(id), null, { prefer: "return=minimal" });
+      if (!r.ok) return;
+      minhasIgrejasIdsP = minhasIgrejasIdsP.filter((x) => x !== id);
+      if (igrejaPrincipalId === id) {
+        igrejaPrincipalId = minhasIgrejasIdsP[0] || "";
+        await HagahSupabase.rest("PATCH", "/rest/v1/perfis?id=eq." +
+          encodeURIComponent(sessao.id), { igreja_id: igrejaPrincipalId || null },
+          { prefer: "return=minimal" });
+      }
+      if (igrejaEscolhidaId === id) { igrejaEscolhidaId = ""; $("#perfil-igreja").value = ""; }
+      desenharMinhasIgrejas(); desenharSugestoes();
+    });
+  };
   const semAcentoP = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const desenharSugestoes = () => {
     const caixa = $("#perfil-igrejas-sugestoes"); if (!caixa) return;
     const cidade = semAcentoP($("#perfil-cidade").value.trim());
     const busca = semAcentoP($("#perfil-igreja").value.trim());
-    const lista = igrejasCadastradas.filter((i) => !i.igreja_mae_id &&
+    const lista = igrejasCadastradas.filter((i) =>
       (!cidade || semAcentoP(i.cidade).includes(cidade) || cidade.includes(semAcentoP(i.cidade))) &&
       (!busca || semAcentoP([i.nome, i.denominacao, i.detalhes,
         ...igrejasCadastradas.filter((f) => f.igreja_mae_id === i.id).map((f) => f.nome)]
         .filter(Boolean).join(" ")).includes(busca)));
     caixa.innerHTML = lista.length
       ? `<p class="muted">Igrejas cadastradas${cidade ? " em " + esc($("#perfil-cidade").value) : ""}:</p>` +
-        lista.map((i) => `<button type="button" class="secundario" data-igreja-id="${esc(i.id)}" style="display:block;width:100%;text-align:left;margin:4px 0">${igrejaEscolhidaId === i.id ? "✓ " : ""}${esc(i.nome)} <span class="muted">${esc([i.cidade, i.estado].filter(Boolean).join("/"))}</span></button>`).join("")
+        lista.map((i) => {
+          const mae = i.igreja_mae_id &&
+            igrejasCadastradas.find((x) => x.id === i.igreja_mae_id);
+          const jaMinha = minhasIgrejasIdsP.includes(i.id);
+          return `<button type="button" class="secundario" data-igreja-id="${esc(i.id)}" style="display:block;width:100%;text-align:left;margin:4px 0">${jaMinha || igrejaEscolhidaId === i.id ? "✓ " : ""}${mae ? "↳ " : ""}${esc(i.nome)} <span class="muted">${esc([mae ? "congregação de " + mae.nome : "", i.cidade, i.estado].filter(Boolean).join(" · "))}</span></button>`;
+        }).join("")
       : (igrejasCadastradas.length ? `<p class="muted">Nenhuma igreja cadastrada nessa cidade ainda.</p>` : "");
     caixa.querySelectorAll("[data-igreja-id]").forEach((b) => b.onclick = () => {
       const i = igrejasCadastradas.find((x) => x.id === b.dataset.igrejaId);
@@ -1175,11 +1218,22 @@ async function renderPerfil() {
           if (meu.cidade && !$("#perfil-cidade").value) $("#perfil-cidade").value = meu.cidade;
           if (meu.igreja_id) {
             igrejaEscolhidaId = meu.igreja_id;
+            igrejaPrincipalId = meu.igreja_id;
             const i = igrejasCadastradas.find((x) => x.id === meu.igreja_id);
             if (i) $("#perfil-igreja").value = i.nome;
           }
+          const rv = await HagahSupabase.rest("GET",
+            "/rest/v1/vinculos_igreja?select=igreja_id&perfil_id=eq." +
+            encodeURIComponent(sessao.id) + "&tipo=eq.membro");
+          if (rv.ok && Array.isArray(rv.dados)) {
+            minhasIgrejasIdsP = rv.dados.map((v) => v.igreja_id);
+            if (igrejaPrincipalId && !minhasIgrejasIdsP.includes(igrejaPrincipalId)) {
+              minhasIgrejasIdsP.unshift(igrejaPrincipalId);
+            }
+          }
         }
       }
+      desenharMinhasIgrejas();
       desenharSugestoes();
     }).catch(() => {});
   }
@@ -1196,19 +1250,21 @@ async function renderPerfil() {
       await HagahSupabase.rest("POST", "/rest/v1/perfis?on_conflict=id",
         { id: sessao.id }, { prefer: "resolution=ignore-duplicates,return=minimal" });
       if (igrejaEscolhidaId) {
-        // Anterior vira seguida; nova vira membro — mesmo desenho da lupa.
-        await HagahSupabase.rest("PATCH",
-          "/rest/v1/vinculos_igreja?perfil_id=eq." + encodeURIComponent(sessao.id) +
-          "&tipo=eq.membro&igreja_id=neq." + encodeURIComponent(igrejaEscolhidaId),
-          { tipo: "seguidor" }, { prefer: "return=minimal" });
+        // Soma vínculo de membro sem rebaixar as outras igrejas:
+        // matriz e núcleo ao mesmo tempo.
         await HagahSupabase.rest("POST", "/rest/v1/vinculos_igreja?on_conflict=perfil_id,igreja_id",
           { perfil_id: sessao.id, igreja_id: igrejaEscolhidaId, tipo: "membro" },
           { prefer: "resolution=merge-duplicates,return=minimal" });
+        if (!minhasIgrejasIdsP.includes(igrejaEscolhidaId)) {
+          minhasIgrejasIdsP.push(igrejaEscolhidaId);
+        }
+        if (!igrejaPrincipalId) igrejaPrincipalId = igrejaEscolhidaId;
+        desenharMinhasIgrejas();
       }
       const r = await HagahSupabase.rest("PATCH",
         "/rest/v1/perfis?id=eq." + encodeURIComponent(sessao.id),
         { nome: dados.nome || null, cidade: dados.cidade || null,
-          igreja_id: igrejaEscolhidaId || null },
+          igreja_id: igrejaPrincipalId || igrejaEscolhidaId || null },
         { prefer: "return=minimal" });
       if (estado) estado.textContent = r.ok
         ? "Perfil salvo e sincronizado com a conta."
