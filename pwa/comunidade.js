@@ -1947,7 +1947,12 @@
     var btnGraca=botao("Publicar graça de hoje",null,function(){publicarGraca();});
     formGraca.appendChild(tipoGraca);formGraca.appendChild(textoGraca);formGraca.appendChild(refGraca);
     formGraca.appendChild(arquivoGraca);formGraca.appendChild(btnGraca);formGraca.appendChild(statusGraca);
-    cartao.appendChild(formGraca);
+    formGraca.style.cssText="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px";
+    var caixaGraca=el("div","card");caixaGraca.style.cssText="max-width:520px;width:100%;max-height:90dvh;overflow:auto";
+    caixaGraca.appendChild(el("h2",null,"Publicar Graça de hoje"));
+    while(formGraca.firstChild)caixaGraca.appendChild(formGraca.firstChild);
+    caixaGraca.appendChild(botao("Fechar","secundario",function(){formGraca.style.display="none";}));
+    formGraca.appendChild(caixaGraca);document.body.appendChild(formGraca);
     function publicarGraca(){
       var tipo=tipoGraca.value,texto=textoGraca.value.trim();
       if((tipo==="versiculo"||tipo==="estudo")&&!texto){statusGraca.textContent="Escreva o texto primeiro.";return;}
@@ -1990,6 +1995,7 @@
       if(!linhas.length)detalhe.appendChild(el("p","muted","Nada recente por aqui ainda."));
       linhas.forEach(function(t){var d=el("div","hc-igreja");d.appendChild(el("span","hc-nome",t));detalhe.appendChild(d);});
     }
+    circulo("Publicar","","➕",function(){formGraca.style.display="flex";});
     Promise.all([
       getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq."+encodeURIComponent(ctx.sessao.id)),
       getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+encodeURIComponent(ctx.sessao.id)),
@@ -2009,34 +2015,19 @@
             detalhe.appendChild(el("p","muted","Some em 24 horas · moderação ativa"));
           });
       });
-      var pedidos=[pessoas.length?getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto,mapa_personalizacao&id=in.("+pessoas.join(",")+")"):Promise.resolve([])];
-      return Promise.all(pedidos).then(function(rr){
-        (rr[0]||[]).filter(function(p){return p.mostrar_nome&&p.nome;}).forEach(function(p){
-          var foto=permissao(p,"mostrar_foto")||p.mostrar_foto?p.foto_url:"";
-          circulo(p.nome,foto,"👤",function(){
-            detalhe.innerHTML="Carregando…";
-            getLista("/rest/v1/comentarios_dia?select=texto,data,criado_em&perfil_id=eq."+encodeURIComponent(p.id)+"&status_moderacao=eq.publicado&order=criado_em.desc&limit=10")
-            .then(function(cs){mostrar(p.nome,(cs||[]).map(function(c){return "💬 "+c.texto;}));});
-          });
+      var autores=[...new Set(gracas.map(function(g){return g.perfil_id;}))];
+      if(autores.length){
+        getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto,mapa_personalizacao&id=in.("+autores.join(",")+")")
+        .then(function(perfis){
+          var mapa={};(perfis||[]).forEach(function(x){mapa[x.id]=x;});
+          // renomeia círculos já criados não é simples; detalhe mostra autor ao abrir via título guardado
+          gracas.forEach(function(g){var a=mapa[g.perfil_id];g._autor=a&&a.mostrar_nome?a.nome:"";});
         });
-        igrejas.forEach(function(id){
-          var ig=ctx.igrejaPorId[id];if(!ig)return;
-          circulo(ig.nome,"","⛪",function(){
-            detalhe.innerHTML="Carregando…";
-            Promise.all([
-              getLista("/rest/v1/avisos?select=titulo,texto,criado_em&igreja_id=eq."+encodeURIComponent(id)+"&pausado=eq.false&order=criado_em.desc&limit=10"),
-              getLista("/rest/v1/devocionais?select=titulo,autor_nome,criado_em&igreja_id=eq."+encodeURIComponent(id)+"&status=eq.aprovado&order=criado_em.desc&limit=10")
-            ]).then(function(x){
-              mostrar(ig.nome,[].concat((x[0]||[]).map(function(a){return "📣 "+(a.titulo||a.texto);}),
-                (x[1]||[]).map(function(d){return "📖 "+d.titulo+(d.autor_nome?" · "+d.autor_nome:"");})));
-            });
-          });
-        });
-      });
+      }
     }).catch(function(){secao.innerHTML="";});
   }
 
-  function secaoNotificacoes(ctx, secao) {
+  function secaoNotificacoes(ctx, secao, modo) {
     if (!ctx.logado) return;
     var prefs = lerJSON("hagah_notif_prefs", {});
     var cartao = el("div","card"); secao.appendChild(cartao);
@@ -2046,14 +2037,14 @@
       ["reacoes_meu_comentario","Reagiram ao meu comentário"],
       ["pastores","Postagens dos pastores da minha igreja e das que acompanho"],
       ["avisos_devocionais","Avisos e devocionais novos"]];
-    itens.forEach(function(par){
+    if(modo!=="central") itens.forEach(function(par){
       var lab=el("label","hc-check");var cb=el("input");cb.type="checkbox";cb.checked=Boolean(prefs[par[0]]);
       cb.onchange=function(){prefs[par[0]]=cb.checked;gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();carregar();};
       lab.appendChild(cb);lab.appendChild(document.createTextNode(" "+par[1]));cartao.appendChild(lab);
     });
     var status=el("p","muted","");status.setAttribute("role","status");
     var btnPush=botao("Ativar avisos neste aparelho","secundario",function(){ativarPush();});
-    cartao.appendChild(btnPush);cartao.appendChild(status);
+    if(modo!=="central")cartao.appendChild(btnPush);cartao.appendChild(status);
     var lista=el("div");cartao.appendChild(lista);
     function salvarPrefs(){
       rest("POST","/rest/v1/notificacoes_preferencias?on_conflict=perfil_id",
@@ -2146,7 +2137,7 @@
     raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
       secaoMomentos(ctx, secaoMomentosEl);
-      secaoNotificacoes(ctx, secaoNotifEl);
+      secaoNotificacoes(ctx, secaoNotifEl, "central");
       secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
@@ -2169,6 +2160,10 @@
     carregarBase(ctx, function () { redesenhar(); });
   }
 
+  HagahComunidade.renderNotificacoesPerfil = function(raiz){
+    if(!raiz)return; estilos(); var gen=++geracao; var ctx=novoContexto(raiz,gen);
+    raiz.innerHTML=""; carregarBase(ctx,function(){secaoNotificacoes(ctx,raiz,"perfil");});
+  };
   HagahComunidade.render = HagahComunidade;
   HagahComunidade.renderIgrejas = renderIgrejas;
   window.HagahComunidade = HagahComunidade;

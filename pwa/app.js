@@ -202,6 +202,7 @@ async function abrirAba(id) {
   window.scrollTo(0, 0);
 }
 $("#btn-perfil").onclick = () => abrirAba("perfil");
+const btnNotif=$("#btn-notificacoes"); if(btnNotif)btnNotif.onclick=()=>{abrirAba("comunidade");setTimeout(()=>{const c=[...document.querySelectorAll("#aba-comunidade .card h2")].find(h=>h.textContent.includes("Notificações"));if(c)c.scrollIntoView({behavior:"smooth"});},700);};
 $("#btn-igrejas").onclick = () => abrirAba("igrejas");
 
 // ---------- sequência / continuar / medalhas ----------
@@ -749,7 +750,7 @@ function criarImagem(texto, referencia, voltar) {
       <label>Véu <input id="img-veu" type="range" min="0" max="75" value="35"></label>
       <label>Sombra <input id="img-sombra" type="range" min="0" max="100" value="55"></label>
     </div>
-    <div class="linha"><button id="img-compartilhar">Compartilhar</button><button class="secundario" id="img-baixar">Baixar</button></div>`;
+    <div class="linha"><button id="img-compartilhar">Compartilhar</button><button class="secundario" id="img-baixar">Baixar</button><button class="secundario" id="img-graca">Enviar para Graça de hoje</button></div><p class="muted" id="img-estado"></p>`;
   let fundo=0,fonte=0,formato=0,imagem=null,credito="",escala=1,veu=.35,sombra=.55;
   const posTexto={x:50,y:44},posRef={x:50,y:72};
   const previa=$("#img-previa"),elTexto=previa.querySelector(".img-texto"),elRef=previa.querySelector(".img-ref");
@@ -816,6 +817,23 @@ function criarImagem(texto, referencia, voltar) {
     c.width=formatos[formato][1];c.height=formatos[formato][2];desenhar(c);c.toBlob(res,"image/png");});
   $("#img-baixar").onclick=async()=>{const blob=await gerar(),a=document.createElement("a");
     a.href=URL.createObjectURL(blob);a.download="hagah-versiculo.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);};
+  $("#img-graca").onclick=async()=>{
+    const estado=$("#img-estado"),sessao=guarda.get("sessao",null);
+    if(!sessao||!window.HagahSupabase){estado.textContent="Entre no Perfil para publicar na Graça de hoje.";return;}
+    estado.textContent="Enviando para Graça de hoje…";
+    try{
+      const blob=await gerar(),cfg=HagahSupabase.config();
+      const caminho=sessao.id+"/"+Date.now()+"-versiculo.png";
+      const up=await fetch(cfg.url+"/storage/v1/object/gracas-hoje/"+caminho,{method:"POST",
+        headers:{apikey:cfg.anon,Authorization:"Bearer "+sessao.token,"Content-Type":"image/png"},body:blob});
+      if(!up.ok)throw new Error("upload");
+      const r=await HagahSupabase.rest("POST","/rest/v1/gracas_hoje",
+        {perfil_id:sessao.id,tipo:"foto",texto:versiculo,referencia:ref,
+         midia_url:cfg.url+"/storage/v1/object/public/gracas-hoje/"+caminho,midia_caminho:caminho},
+        {prefer:"return=minimal"});
+      estado.textContent=r.ok?"Publicado na Graça de hoje por 24 horas.":"Não consegui publicar agora.";
+    }catch{estado.textContent="Não consegui publicar agora.";}
+  };
   $("#img-compartilhar").onclick=async()=>{const blob=await gerar();
     HagahCompartilhar.generico({titulo:ref+" — Bíblia Hagah",texto:versiculo+" — "+ref,imagem:blob});};
 }
@@ -860,6 +878,49 @@ function renderPlanos() {
   });
 }
 
+
+function mostrarOnboarding(rever) {
+  if (!rever && guarda.get("onboarding_visto", false)) return;
+  const perfil = guarda.get("perfil", {}), prefs = guarda.get("notif_prefs", {});
+  const fundo = document.createElement("div");
+  fundo.style.cssText = "position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+  fundo.innerHTML = `<div class="card" style="max-width:560px;width:100%;max-height:92dvh;overflow:auto">
+    <h2>הגה · Bem-vindo ao Hagah</h2>
+    <p><em>Hagah</em> é meditar na Palavra dia e noite. Você pode ler sem cadastro;
+    conta só serve para comunidade, sincronização e backup, se quiser.</p>
+    <label>Tradução para começar<select id="onb-traducao">
+      <option value="blivre">BLIVRE — reserva offline</option>
+      <option value="onbv">ONBV — linguagem simples</option></select></label>
+    <label>Cidade (opcional)<input id="onb-cidade" value="${esc(perfil.cidade || "")}" placeholder="Só o nome da cidade"></label>
+    <label>Igreja (opcional)<input id="onb-igreja" value="${esc(perfil.igreja || "")}" placeholder="Você pode escolher depois"></label>
+    <p class="muted">Permissões do perfil começam desligadas: nome, foto, cidade e igreja
+    só aparecem se você ligar item a item no Perfil.</p>
+    <p><strong>Notificações (só se quiser)</strong></p>
+    ${[["comentarios_reagi","Comentaram no versículo em que reagi"],["reacoes_meu_comentario","Reagiram ao meu comentário"],
+       ["pastores","Postagens dos pastores"],["avisos_devocionais","Avisos e devocionais"]]
+      .map(([k,n])=>`<label style="display:block;padding:6px 0"><input type="checkbox" data-onb-notif="${k}" ${prefs[k]?"checked":""}> ${n}</label>`).join("")}
+    <div class="linha" style="margin-top:14px"><button id="onb-concluir">Começar a ler</button>
+    <button class="secundario" id="onb-pular">Pular</button></div>
+    <p class="muted">Você pode rever isto no Perfil.</p></div>`;
+  document.body.appendChild(fundo);
+  const fechar = (salvar) => {
+    if (salvar) {
+      const p = guarda.get("perfil", {});
+      p.cidade = fundo.querySelector("#onb-cidade").value.trim();
+      p.igreja = fundo.querySelector("#onb-igreja").value.trim();
+      guarda.set("perfil", p);
+      guarda.set("traducao", fundo.querySelector("#onb-traducao").value);
+      const np = {};
+      fundo.querySelectorAll("[data-onb-notif]").forEach(c => { np[c.dataset.onbNotif] = c.checked; });
+      guarda.set("notif_prefs", np);
+      try { localStorage.setItem("hagah_notif_prefs", JSON.stringify(np)); } catch {}
+    }
+    guarda.set("onboarding_visto", true);
+    fundo.remove();
+  };
+  fundo.querySelector("#onb-concluir").onclick = () => fechar(true);
+  fundo.querySelector("#onb-pular").onclick = () => fechar(false);
+}
 // ---------- Perfil / personalização / login ----------
 function aplicarPersonalizacao() {
   const p = guarda.get("personalizacao", {});
@@ -935,6 +996,9 @@ async function renderPerfil() {
       </select></label>
       <button id="contatos-salvar">Salvar contatos</button>
       <p class="muted" id="contatos-estado"></p></div>
+    <div id="perfil-notificacoes"></div>
+    <div class="card"><h2>Boas-vindas</h2><p class="muted">Rever a apresentação inicial do Hagah.</p>
+      <button class="secundario" id="rever-onboarding">Rever boas-vindas</button></div>
     <div class="card"><h2>Personalização</h2>
       <label>Tema<select id="pers-tema">
         ${[["aparelho", "Do aparelho"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, n]) =>
@@ -960,6 +1024,9 @@ async function renderPerfil() {
       Comentário Bob Utley · Devocionais Charles Haddon Spurgeon (domínio público; tradução por IA marcada) ·
       Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
   ligarFallbackFoto($("#aba-perfil"));
+  if(window.HagahComunidade&&HagahComunidade.renderNotificacoesPerfil)
+    HagahComunidade.renderNotificacoesPerfil($("#perfil-notificacoes"));
+  $("#rever-onboarding").onclick=()=>mostrarOnboarding(true);
   $("#contatos-salvar").onclick = async () => {
     const dados={whatsapp:$("#contato-whatsapp").value.trim(),instagram:$("#contato-instagram").value.trim(),
       facebook:$("#contato-facebook").value.trim(),youtube:$("#contato-youtube").value.trim(),
@@ -1276,3 +1343,5 @@ livros().then(() => abrirAba(retornoLogin ? "perfil" : "inicio")).catch(() => { 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+
+mostrarOnboarding(false);
