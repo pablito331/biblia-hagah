@@ -698,7 +698,9 @@
         return;
       }
       var texto = ref ? "“" + v.texto + "”\n" + ref : v.texto;
-      if (navigator.share) {
+      var movel = (navigator.userAgentData && navigator.userAgentData.mobile) ||
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      if (movel && navigator.share) {
         navigator.share({ title: "Versículo do dia — Bíblia Hagah", text: texto })
           .catch(function () { /* cancelou */ });
       } else if (navigator.clipboard && navigator.clipboard.writeText) {

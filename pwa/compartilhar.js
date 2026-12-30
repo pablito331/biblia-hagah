@@ -71,7 +71,20 @@
     }
     return false;
   }
+  // No PC (Windows), o compartilhamento nativo pode travar a tela.
+  // Lá, só Facebook/Instagram/baixar/copiar. No celular, mantém o
+  // compartilhamento do aparelho.
+  function ehAparelhoMovel() {
+    if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")) return true;
+    return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches &&
+      Math.min(screen.width || 9999, screen.height || 9999) <= 820);
+  }
   async function webShare({ titulo, texto, imagem }) {
+    if (!ehAparelhoMovel()) {
+      baixar(imagem); await copiar(texto);
+      return "baixado";
+    }
     const arquivo = imagem ? new File([imagem], "hagah.png", { type: "image/png" }) : null;
     if (arquivo && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
       try { await navigator.share({ title: titulo, text: texto, files: [arquivo] }); return "compartilhado"; }
@@ -129,10 +142,12 @@
         return b;
       }
 
-      opcao("📤 Compartilhar (aparelho)", async () => {
-        const r = await webShare({ titulo, texto, imagem: await imagemDe("feed") });
-        if (r !== "cancelado") fechar(r);
-      });
+      if (ehAparelhoMovel() && navigator.share) {
+        opcao("📤 Compartilhar (aparelho)", async () => {
+          const r = await webShare({ titulo, texto, imagem: await imagemDe("feed") });
+          if (r !== "cancelado") fechar(r);
+        });
+      }
       opcao("📘 Facebook", async () => {
         // Baixa o cartão para anexar e abre o compositor oficial com o texto.
         baixar(await imagemDe("feed"), "hagah-facebook.png");
