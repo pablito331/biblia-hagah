@@ -1021,24 +1021,60 @@
       corpo.appendChild(el("h4", null, "Redes sociais"));
       corpo.appendChild(redes);
     }
+    // Últimas postagens: embed oficial, carregado só ao tocar (leve).
+    // Instagram: post/reel cadastrado ou perfil da igreja; se o embed
+    // oficial não renderizar, fica o link para abrir no Instagram.
     var igPost = (det.match(/https?:\/\/(www\.)?instagram\.com\/(p|reel)\/[^\s)]+/) || [])[0];
-    if (igPost) {
-      var bq = el("blockquote", "instagram-media");
-      bq.setAttribute("data-instgrm-permalink", igPost);
-      corpo.appendChild(bq);
-      var sc = document.createElement("script");
-      sc.src = "https://www.instagram.com/embed.js"; sc.async = true;
-      corpo.appendChild(sc);
+    var igPerfil = handles.length
+      ? "https://www.instagram.com/" + handles[0].slice(1) + "/" : null;
+    var igAlvo = igPost || igPerfil;
+    if (igAlvo) {
+      var caixaIg = el("div");
+      var btnIg = botao("📸 Ver últimas postagens no Instagram", "secundario",
+        function () {
+          btnIg.remove();
+          var bq = el("blockquote", "instagram-media");
+          bq.setAttribute("data-instgrm-permalink", igAlvo);
+          bq.setAttribute("data-instgrm-version", "14");
+          bq.style.cssText = "margin:12px auto;max-width:540px;width:100%";
+          var linkIg = el("a", null,
+            "Ver no Instagram " + (handles[0] || ""));
+          linkIg.href = igAlvo; linkIg.target = "_blank"; linkIg.rel = "noopener";
+          bq.appendChild(linkIg);
+          caixaIg.appendChild(bq);
+          function processarIg() {
+            if (window.instgrm && window.instgrm.Embeds)
+              window.instgrm.Embeds.process();
+          }
+          if (window.instgrm) processarIg();
+          else {
+            var sc = document.createElement("script");
+            sc.src = "https://www.instagram.com/embed.js"; sc.async = true;
+            sc.onload = processarIg;
+            document.body.appendChild(sc);
+          }
+        });
+      caixaIg.appendChild(btnIg);
+      corpo.appendChild(caixaIg);
     }
     if (fbUrl) {
+      // Facebook: largura otimizada e centrada no PC, inteira no celular.
+      var caixaFb = el("div");
+      caixaFb.style.cssText = "max-width:500px;margin:12px auto;width:100%";
       var ifr = document.createElement("iframe");
       ifr.src = "https://www.facebook.com/plugins/page.php?href=" +
-        encodeURIComponent(fbUrl) + "&tabs=timeline&width=500&height=600";
-      ifr.width = "100%"; ifr.height = "600"; ifr.loading = "lazy";
+        encodeURIComponent(fbUrl) + "&tabs=timeline&width=500&height=600" +
+        "&small_header=true&adapt_container_width=true&hide_cover=false";
+      ifr.style.cssText = "width:100%;max-width:500px;height:600px;border:0;" +
+        "display:block;margin:0 auto;overflow:hidden";
+      ifr.loading = "lazy";
       ifr.setAttribute("title", "Postagens no Facebook");
-      corpo.appendChild(ifr);
+      ifr.setAttribute("scrolling", "no");
+      ifr.setAttribute("frameborder", "0");
+      caixaFb.appendChild(ifr);
+      corpo.appendChild(caixaFb);
     }
-    if ((handles.length || fbNome) && !igPost && !fbUrl) {
+    if ((handles.length || fbNome) && !igAlvo && !fbUrl) {
       corpo.appendChild(el("p", "muted",
         "As últimas postagens ficam nas redes acima — toque para abrir."));
     }
