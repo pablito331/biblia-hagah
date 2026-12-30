@@ -74,7 +74,7 @@ async function render(raiz){raizAtual=raiz;
  const podeAprovar=ehAdmin||equipe.some(p=>p.pode_aprovar);
  const podeGerenciar=ehAdmin||equipe.some(p=>p.pode_gerenciar);
  const pastorIgrejas=[...new Set(ps.filter(p=>p.papel==="pastor"&&p.igreja_id).map(p=>p.igreja_id))];
- let igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,ativa&order=cidade.asc,nome.asc");
+ let igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,ativa&order=cidade.asc,nome.asc");
  if(!ehAdmin&&!equipe.length)igrejas=igrejas.filter(i=>pastorIgrejas.includes(i.id));
  const nomeIgreja=id=>(igrejas.find(i=>i.id===id)||{}).nome||"Geral";
  let escopo=ehAdmin||equipe.length?"":(pastorIgrejas[0]||"");
@@ -146,8 +146,11 @@ async function render(raiz){raizAtual=raiz;
    <div class="hc-dois"><label>Cidade<input name="cidade" required></label><label>Estado<input name="estado" maxlength="2"></label></div>
    ${campo("Endereço",`<input name="endereco">`)}${campo("Denominação",`<input name="denominacao">`)}
    ${campo("Detalhes públicos",`<textarea name="detalhes" rows="3"></textarea>`)}
+   ${campo("Logo da igreja (URL)",`<input name="logo_url" type="url" placeholder="https://…">`)}
+   ${campo("Enviar logo (imagem leve, até 2 MB)",`<input name="logo_arquivo" type="file" accept="image/jpeg,image/png,image/webp">`)}
+   <div id="adm-logo-preview" class="muted">Sem logo, o app mostra as iniciais da igreja.</div>
    <label class="hc-check"><input name="ativa" type="checkbox" checked> Ativa</label><button>Salvar igreja</button></form>
-   ${igrejas.map(i=>`<div class="hc-igreja"><span class="hc-nome"><strong>${esc(i.nome)}</strong><div class="muted">${esc(i.cidade||"")}/${esc(i.estado||"")} · ${i.ativa?"ativa":"inativa"}</div></span><button class="secundario" data-igreja-editar="${i.id}">Editar</button></div>`).join("")}
+   ${igrejas.map(i=>`<div class="hc-igreja">${i.logo_url?`<img src="${esc(i.logo_url)}" alt="" loading="lazy" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">`:""}<span class="hc-nome"><strong>${esc(i.nome)}</strong><div class="muted">${esc(i.cidade||"")}/${esc(i.estado||"")} · ${i.ativa?"ativa":"inativa"}</div></span><button class="secundario" data-igreja-editar="${i.id}">Editar</button></div>`).join("")}
    <h3>Papéis</h3><div id="adm-papeis"><p class="muted">Carregando papéis…</p></div></section>`:""}
   ${ehAdmin||podeGerenciar||pastorIgrejas.length?`<section class="card"><h2>🗓️ Trocas do dia/semana</h2><form id="adm-troca" class="hc-form">
    ${campo("Tipo",`<select name="tipo">${opcoes([["dia","Dia"],["semana","Semana"]],"dia")}</select>`)}
@@ -178,12 +181,51 @@ async function render(raiz){raizAtual=raiz;
   if(ehAdmin){
    const form=corpo.querySelector("#adm-igreja");
    corpo.querySelectorAll("[data-igreja-editar]").forEach(b=>b.onclick=()=>{const i=igrejas.find(x=>x.id===b.dataset.igrejaEditar);if(!i)return;
-    ["id","nome","cidade","estado","endereco","denominacao","detalhes"].forEach(k=>form.elements[k].value=i[k]||"");form.elements.ativa.checked=!!i.ativa;form.scrollIntoView({behavior:"smooth"});});
+    ["id","nome","cidade","estado","endereco","denominacao","detalhes","logo_url"].forEach(k=>form.elements[k].value=i[k]||"");form.elements.ativa.checked=!!i.ativa;
+    const pv=corpo.querySelector("#adm-logo-preview");if(pv)pv.innerHTML=i.logo_url?`<img src="${esc(i.logo_url)}" alt="Logo atual" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:"Sem logo, o app mostra as iniciais da igreja.";
+    form.scrollIntoView({behavior:"smooth"});});
+   async function logoLeve(arquivo){
+    if(!arquivo||!arquivo.size)return null;
+    if(arquivo.size>2*1024*1024)throw new Error("logo grande");
+    try{
+     const bmp=await createImageBitmap(arquivo);
+     const escala=Math.min(1,512/Math.max(bmp.width,bmp.height));
+     const cv=document.createElement("canvas");
+     cv.width=Math.max(1,Math.round(bmp.width*escala));
+     cv.height=Math.max(1,Math.round(bmp.height*escala));
+     cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+     const blob=await new Promise(r=>cv.toBlob(r,"image/webp",.86));
+     if(blob&&blob.size<arquivo.size)return {blob,tipo:"image/webp",ext:"webp"};
+    }catch(e){}
+    return {blob:arquivo,tipo:arquivo.type||"image/jpeg",
+      ext:(arquivo.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg"};
+   }
    form.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),id=f.get("id");
-    const dados={nome:f.get("nome"),cidade:f.get("cidade"),estado:f.get("estado")||null,endereco:f.get("endereco")||null,denominacao:f.get("denominacao")||null,detalhes:f.get("detalhes")||null,ativa:f.get("ativa")==="on",atualizado_em:new Date().toISOString()};
-    const r=id?await rest("PATCH",`/rest/v1/igrejas?id=eq.${id}`,dados):await rest("POST","/rest/v1/igrejas",{...dados,criada_por:s.id});
-    status(r.ok?"Igreja salva.":"Não consegui salvar a igreja.");
-    if(r.ok){igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,ativa&order=cidade.asc,nome.asc");desenhar();}};
+    const dados={nome:f.get("nome"),cidade:f.get("cidade"),estado:f.get("estado")||null,endereco:f.get("endereco")||null,denominacao:f.get("denominacao")||null,detalhes:f.get("detalhes")||null,logo_url:f.get("logo_url")||null,ativa:f.get("ativa")==="on",atualizado_em:new Date().toISOString()};
+    const arquivo=form.elements.logo_arquivo&&form.elements.logo_arquivo.files[0];
+    try{
+     let igrejaId=id;
+     if(arquivo&&arquivo.size&&!igrejaId){
+      const criada=await rest("POST","/rest/v1/igrejas",{...dados,criada_por:s.id},{prefer:"return=representation"});
+      if(!criada.ok||!criada.dados||!criada.dados[0])throw new Error("criar");
+      igrejaId=criada.dados[0].id;
+     }
+     if(arquivo&&arquivo.size){
+      status("Enviando logo…");
+      const leve=await logoLeve(arquivo);
+      const cfg=HagahSupabase.config();
+      const caminho=igrejaId+"/"+Date.now()+"."+leve.ext;
+      const up=await fetch(cfg.url+"/storage/v1/object/igrejas-logos/"+caminho,
+       {method:"POST",headers:{apikey:cfg.anon,Authorization:"Bearer "+s.token,"Content-Type":leve.tipo},body:leve.blob});
+      if(!up.ok)throw new Error("upload logo");
+      dados.logo_url=cfg.url+"/storage/v1/object/public/igrejas-logos/"+caminho;
+     }
+     const r=igrejaId?await rest("PATCH",`/rest/v1/igrejas?id=eq.${igrejaId}`,dados)
+       :await rest("POST","/rest/v1/igrejas",{...dados,criada_por:s.id});
+     if(!r.ok)throw new Error("salvar");
+     status("Igreja salva.");
+     igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,ativa&order=cidade.asc,nome.asc");desenhar();
+    }catch(err){status(err&&err.message==="logo grande"?"Logo grande demais (máximo 2 MB).":"Não consegui salvar a igreja ou enviar a logo.");}};
    const [todosPapeis,todosPerfis]=await Promise.all([
     lista("/rest/v1/papeis?select=id,perfil_id,papel,igreja_id,titulo,pode_aprovar,pode_gerenciar,ativo&order=criado_em.desc&limit=300"),
     lista("/rest/v1/perfis?select=id,nome,cidade,igreja_id&order=nome.asc&limit=500")]);

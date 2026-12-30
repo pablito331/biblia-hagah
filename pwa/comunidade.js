@@ -94,6 +94,11 @@
       ".hc-igreja-card .selo{align-self:flex-start}" +
       ".hc-igreja-acoes{display:flex;flex-wrap:wrap;gap:8px;width:100%}" +
       ".hc-igreja-acoes>button,.hc-igreja-acoes>a{flex:1 1 140px;min-height:44px;text-align:center}" +
+      ".hc-igreja-topo{display:flex;align-items:flex-start;gap:12px;width:100%;min-width:0}" +
+      ".hc-igreja-topo .hc-nome{flex:1 1 auto;min-width:0}" +
+      ".hc-igreja-logo{width:56px;height:56px;border-radius:16px;flex:none;object-fit:cover;background:var(--fundo);border:1px solid var(--borda)}" +
+      ".hc-igreja-logo-iniciais{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--verde);font-size:17px;letter-spacing:.5px}" +
+      ".hc-igreja-logo-grande{width:72px;height:72px;border-radius:20px;font-size:21px}" +
       ".hc-form{display:grid;gap:12px;margin-top:12px}" +
       ".hc-form .hc-tres{display:grid;grid-template-columns:1fr 76px 76px;gap:8px}" +
       ".hc-form .hc-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
@@ -994,15 +999,95 @@
     });
   }
 
+
+  function iniciaisIgreja(nome) {
+    var limpo = String(nome || "Igreja").replace(/[-–—]/g, " ");
+    var palavras = limpo.split(/\s+/).filter(Boolean);
+    if (palavras[0] && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,6}$/.test(palavras[0]))
+      return palavras[0].slice(0, 4);
+    var vazias = { de:1, do:1, da:1, dos:1, das:1, e:1, em:1 };
+    var uteis = palavras.filter(function (p) {
+      return !vazias[semAcento(p).toLowerCase()];
+    });
+    return (uteis.length ? uteis : palavras).slice(0, 3)
+      .map(function (p) { return p.charAt(0).toUpperCase(); }).join("") || "⛪";
+  }
+  function logoIgreja(igreja, grande) {
+    var classe = "hc-igreja-logo" + (grande ? " hc-igreja-logo-grande" : "");
+    if (!igreja || !igreja.logo_url) {
+      var ini = el("span", classe + " hc-igreja-logo-iniciais",
+        iniciaisIgreja(igreja && igreja.nome));
+      ini.setAttribute("aria-hidden", "true");
+      return ini;
+    }
+    var img = el("img", classe);
+    img.src = igreja.logo_url;
+    img.alt = "Logo de " + (igreja.nome || "igreja");
+    img.loading = "lazy"; img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.onerror = function () {
+      img.replaceWith(logoIgreja(
+        Object.assign({}, igreja, { logo_url: null }), grande));
+    };
+    return img;
+  }
+  function enderecoSemRepetirCidade(igreja) {
+    var e = String((igreja && igreja.endereco) || "").trim();
+    if (!e) return "";
+    var cidade = String(igreja.cidade || "").trim();
+    var estado = String(igreja.estado || "").trim();
+    if (cidade) {
+      var esc = cidade.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      e = e.replace(new RegExp("\\s*[-,]\\s*" + esc +
+        "(\\s*[-/]\\s*" + estado + ")?\\s*,\\s*([0-9]{5}-[0-9]{3})\\s*$", "i"),
+        " - CEP $2");
+      e = e.replace(new RegExp("\\s*[-,]\\s*" + esc +
+        "(\\s*[-/]?\\s*" + estado + ")?\\s*$", "i"), "");
+    }
+    return e.trim();
+  }
+  function detalhesSemRedes(detalhes) {
+    return String(detalhes || "")
+      .replace(/\bFacebook:\s*https?:\/\/\S+/gi, "")
+      .replace(/\bInstagram:\s*@[A-Za-z0-9._]+\.?/gi, "")
+      .replace(/\bHorários listados:/gi, "Horários:")
+      .replace(/\s{2,}/g, " ")
+      .replace(/\s+\./g, ".")
+      .replace(/^\.\s*/, "")
+      .trim();
+  }
+  function metaIgreja(igreja, comDetalhes) {
+    var nome = semAcento(igreja.nome || "").toLowerCase();
+    var denom = String(igreja.denominacao || "").trim();
+    if (denom && nome.indexOf(semAcento(denom).toLowerCase()) >= 0) denom = "";
+    var partes = [
+      [igreja.cidade, igreja.estado].filter(Boolean).join("/"),
+      denom,
+      enderecoSemRepetirCidade(igreja),
+      comDetalhes ? detalhesSemRedes(igreja.detalhes) : ""
+    ].filter(Boolean);
+    var vistos = {};
+    return partes.filter(function (p) {
+      var k = semAcento(p).toLowerCase();
+      if (vistos[k]) return false;
+      vistos[k] = true; return true;
+    }).join(" · ");
+  }
+
   // ---------- página da igreja ----------
   function paginaIgreja(ctx, corpo, igreja, voltar, mensagem) {
     corpo.innerHTML = "";
     corpo.appendChild(botao("‹ Voltar às igrejas", "secundario", voltar));
-    corpo.appendChild(el("h3", null, igreja.nome || ""));
-    var meta = [[igreja.cidade, igreja.estado].filter(Boolean).join("/"),
-      igreja.denominacao, igreja.endereco].filter(Boolean).join(" · ");
-    if (meta) corpo.appendChild(el("p", "muted", meta));
-    if (igreja.detalhes) corpo.appendChild(el("p", null, igreja.detalhes));
+    var cabecaIgreja = el("div", "hc-igreja-topo");
+    cabecaIgreja.appendChild(logoIgreja(igreja, true));
+    var cabecaTextos = el("span", "hc-nome");
+    cabecaTextos.appendChild(el("h3", null, igreja.nome || ""));
+    var meta = metaIgreja(igreja, false);
+    if (meta) cabecaTextos.appendChild(el("p", "muted", meta));
+    cabecaIgreja.appendChild(cabecaTextos);
+    corpo.appendChild(cabecaIgreja);
+    var detalhesLimpos = detalhesSemRedes(igreja.detalhes);
+    if (detalhesLimpos) corpo.appendChild(el("p", null, detalhesLimpos));
     // "É minha igreja" / "Não é mais minha igreja" só aqui dentro;
     // no card ficam apenas Seguir e Como chegar.
     var tipo = (ctx.vinculos && ctx.vinculos[igreja.id]) ||
@@ -1097,7 +1182,7 @@
       caixaIg.appendChild(btnIg);
       corpo.appendChild(caixaIg);
     }
-    if (fbUrl) {
+    if (fbUrl && fbUrl.indexOf("profile.php") < 0) {
       // Facebook: largura otimizada e centrada no PC, inteira no celular.
       var caixaFb = el("div");
       caixaFb.style.cssText = "max-width:500px;margin:12px auto;width:100%";
@@ -1380,12 +1465,12 @@
           });
           nomeBtn.style.fontSize = "17px";
           textos.appendChild(nomeBtn);
-          var meta = [
-            [igreja.cidade, igreja.estado].filter(Boolean).join("/"),
-            igreja.denominacao, igreja.endereco, igreja.detalhes
-          ].filter(Boolean).join(" · ");
+          var meta = metaIgreja(igreja, true);
           if (meta) textos.appendChild(el("div", "muted", meta));
-          linha.appendChild(textos);
+          var topo = el("div", "hc-igreja-topo");
+          topo.appendChild(logoIgreja(igreja, false));
+          topo.appendChild(textos);
+          linha.appendChild(topo);
 
           var tipo = ctx.vinculos[igreja.id] ||
             (igreja.id === ctx.minhaIgrejaId ? "membro" : null);
@@ -1604,7 +1689,7 @@
       carregarLivros(),
       window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function"
         ? window.HagahSupabase.igrejas().catch(function () { return null; })
-        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes" +
+        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url" +
             "&ativa=eq.true&order=cidade.asc,nome.asc"),
       ctx.logado
         ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,mostrar_nome," +
@@ -1906,10 +1991,12 @@
           textos.appendChild(botao(igreja.nome || "", "hc-expandir", function () {
             paginaIgreja(ctx, resultados, igreja, desenhar);
           }));
-          var meta = [[igreja.cidade, igreja.estado].filter(Boolean).join("/"),
-            igreja.denominacao].filter(Boolean).join(" · ");
+          var meta = metaIgreja(igreja, false);
           if (meta) textos.appendChild(el("div", "muted", meta));
-          linhaI.appendChild(textos);
+          var topoI = el("div", "hc-igreja-topo");
+          topoI.appendChild(logoIgreja(igreja, false));
+          topoI.appendChild(textos);
+          linhaI.appendChild(topoI);
           cardIgrejaClicavel(linhaI, function () {
             paginaIgreja(ctx, resultados, igreja, desenhar);
           });
