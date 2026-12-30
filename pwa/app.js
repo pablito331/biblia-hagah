@@ -610,7 +610,7 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
     HagahCompartilhar.versiculo(texto, `${nomeLivro(cod)} ${cap}:${ver}`,
       incluir ? nota : "");
   };
-  $("#f-imagem").onclick = () => criarImagem(texto, `${nomeLivro(cod)} ${cap}:${ver}`);
+  $("#f-imagem").onclick = () => criarImagem(texto, `${nomeLivro(cod)} ${cap}:${ver}`, () => folhaVersiculo(cod, cap, ver, traducao));
   $("#f-original").onclick = () => {
     folha.hidden = true;
     abrirAba("estudo");
@@ -619,49 +619,81 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
 }
 
 
-// Criar imagem do versículo: fundos e fontes à escolha, prévia ao vivo.
-function criarImagem(texto, referencia) {
-  const folha = $("#folha"); folha.hidden = false;
+// Criar imagem do versículo: prévia proporcional com o texto sempre visível.
+function criarImagem(texto, referencia, voltar) {
+  const folha = $("#folha"); folha.hidden = false; folha.scrollTop = 0;
+  const versiculo = String(texto || "").trim();
+  const ref = String(referencia || "").trim();
   const fundos = [["Verde", "#2e3d1e", "#556b2f"], ["Noite", "#101828", "#344054"],
     ["Aurora", "#7c2d12", "#f59e0b"], ["Céu", "#0c4a6e", "#38bdf8"],
     ["Vinho", "#4c0519", "#9f1239"], ["Areia", "#fef3c7", "#fde68a"]];
-  const fontes = [["Clássica", "Georgia, serif"], ["Moderna", "system-ui, sans-serif"],
-    ["Manuscrita", "'Segoe Script', cursive"], ["Forte", "Impact, sans-serif"]];
-  folha.innerHTML = `<div class="linha"><span class="ref">🎨 Criar imagem</span>
-    <span class="espaco"></span><button class="icone" id="img-fechar">✕</button></div>
-    <canvas id="img-previa" width="540" height="675" style="width:100%;border-radius:14px"></canvas>
-    <div class="linha">${fundos.map(([n], i) =>
-      `<button class="chip" data-fundo="${i}">${n}</button>`).join("")}</div>
-    <div class="linha">${fontes.map(([n], i) =>
-      `<button class="chip" data-fonte="${i}">${n}</button>`).join("")}</div>
+  const fontes = [["Clássica", "Georgia, 'Times New Roman', serif"], ["Moderna", "system-ui, Arial, sans-serif"],
+    ["Manuscrita", "'Segoe Script', 'Comic Sans MS', cursive"], ["Forte", "Impact, 'Arial Black', sans-serif"]];
+  folha.innerHTML = `<div class="linha img-cabeca">
+      <button class="secundario" id="img-voltar">← Voltar</button>
+      <span class="ref">🎨 Criar imagem</span><span class="espaco"></span>
+      <button class="icone" id="img-fechar" aria-label="Fechar">✕</button></div>
+    <div id="img-previa" role="img" aria-label="${esc(versiculo)} — ${esc(ref)}">
+      <div class="img-texto">“${esc(versiculo)}”</div>
+      <div class="img-ref">${esc(ref)}</div>
+      <div class="img-assinatura">הגה · Bíblia Hagah</div>
+    </div>
+    <div class="linha img-opcoes">${fundos.map(([n], i) =>
+      `<button class="chip${i===0?" ativo":""}" data-fundo="${i}">${n}</button>`).join("")}</div>
+    <div class="linha img-opcoes">${fontes.map(([n], i) =>
+      `<button class="chip${i===0?" ativo":""}" data-fonte="${i}">${n}</button>`).join("")}</div>
     <div class="linha"><button id="img-compartilhar">Compartilhar</button>
     <button class="secundario" id="img-baixar">Baixar</button></div>`;
   let fundo = 0, fonte = 0;
+  const previa = $("#img-previa");
+  const aplicarPrevia = () => {
+    previa.style.background = `linear-gradient(180deg, ${fundos[fundo][1]}, ${fundos[fundo][2]})`;
+    previa.style.color = fundo === 5 ? "#451a03" : "#fffdf7";
+    previa.style.fontFamily = fontes[fonte][1];
+    // Fonte menor para versículo longo: nunca some nem estoura a prévia.
+    const n = versiculo.length;
+    previa.style.setProperty("--img-tam", n > 320 ? "15px" : n > 220 ? "17px" : n > 140 ? "19px" : "22px");
+    folha.querySelectorAll("[data-fundo]").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.fundo) === fundo));
+    folha.querySelectorAll("[data-fonte]").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.fonte) === fonte));
+  };
+  aplicarPrevia();
+  folha.querySelectorAll("[data-fundo]").forEach((b) => b.onclick = () => { fundo = Number(b.dataset.fundo); aplicarPrevia(); });
+  folha.querySelectorAll("[data-fonte]").forEach((b) => b.onclick = () => { fonte = Number(b.dataset.fonte); aplicarPrevia(); });
+  $("#img-fechar").onclick = () => { folha.hidden = true; };
+  $("#img-voltar").onclick = () => { if (voltar) voltar(); else folha.hidden = true; };
   const desenhar = (canvas) => {
     const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, fundos[fundo][1]); g.addColorStop(1, fundos[fundo][2]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = fundo === 5 ? "#451a03" : "#fffdf7"; ctx.textAlign = "center";
-    ctx.font = `italic ${W * 0.052}px ${fontes[fonte][1]}`;
-    const palavras = ("“" + texto + "”").split(/\s+/); const linhas = []; let atual = "";
-    for (const p of palavras) {
-      const t = atual ? atual + " " + p : p;
-      if (ctx.measureText(t).width > W * 0.82 && atual) { linhas.push(atual); atual = p; }
-      else atual = t;
+    ctx.fillStyle = fundo === 5 ? "#451a03" : "#fffdf7";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = fundo === 5 ? "transparent" : "rgba(0,0,0,.35)"; ctx.shadowBlur = W * 0.008;
+    const quebrar = (tam) => {
+      ctx.font = `italic ${tam}px ${fontes[fonte][1]}`;
+      const linhas = []; let atual = "";
+      for (const palavra of (`“${versiculo}”`).split(/\s+/)) {
+        const teste = atual ? atual + " " + palavra : palavra;
+        if (ctx.measureText(teste).width > W * 0.84 && atual) { linhas.push(atual); atual = palavra; }
+        else atual = teste;
+      }
+      if (atual) linhas.push(atual);
+      return linhas;
+    };
+    let tam = W * 0.056, linhas = quebrar(tam);
+    while ((linhas.length * tam * 1.38 > H * 0.62 || linhas.length > 14) && tam > W * 0.026) {
+      tam *= 0.92; linhas = quebrar(tam);
     }
-    if (atual) linhas.push(atual);
-    let y = H / 2 - linhas.length * W * 0.035;
-    for (const l of linhas.slice(0, 12)) { ctx.fillText(l, W / 2, y); y += W * 0.07; }
-    ctx.font = `700 ${W * 0.04}px ${fontes[fonte][1]}`;
-    ctx.fillText(referencia, W / 2, y + W * 0.04);
+    ctx.font = `italic ${tam}px ${fontes[fonte][1]}`;
+    const alturaTexto = linhas.length * tam * 1.38;
+    let y = H * 0.47 - alturaTexto / 2 + tam * 0.69;
+    for (const linha of linhas) { ctx.fillText(linha, W / 2, y); y += tam * 1.38; }
+    ctx.font = `700 ${W * 0.042}px ${fontes[fonte][1]}`;
+    ctx.fillText(ref, W / 2, Math.min(y + W * 0.035, H * 0.88));
+    ctx.shadowBlur = 0;
     ctx.font = `${W * 0.028}px sans-serif`;
-    ctx.fillText("הגה · Bíblia Hagah", W / 2, H - W * 0.05);
+    ctx.fillText("הגה · Bíblia Hagah", W / 2, H - W * 0.055);
   };
-  const previa = $("#img-previa"); desenhar(previa);
-  folha.querySelectorAll("[data-fundo]").forEach((b) => b.onclick = () => { fundo = Number(b.dataset.fundo); desenhar(previa); });
-  folha.querySelectorAll("[data-fonte]").forEach((b) => b.onclick = () => { fonte = Number(b.dataset.fonte); desenhar(previa); });
-  $("#img-fechar").onclick = () => folha.hidden = true;
   const gerar = () => new Promise((res) => {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
     desenhar(c); c.toBlob(res, "image/png");
@@ -673,8 +705,8 @@ function criarImagem(texto, referencia) {
   };
   $("#img-compartilhar").onclick = async () => {
     const blob = await gerar();
-    HagahCompartilhar.generico({ titulo: referencia + " — Bíblia Hagah",
-      texto: texto + " — " + referencia, imagem: blob });
+    HagahCompartilhar.generico({ titulo: ref + " — Bíblia Hagah",
+      texto: versiculo + " — " + ref, imagem: blob });
   };
 }
 

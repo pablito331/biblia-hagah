@@ -88,3 +88,13 @@ nav#abas .nav-perfil{display:none}
 header .titulo{flex:1;min-width:0}
 #btn-igrejas{font-size:20px}
 @media(min-width:900px){#btn-igrejas{display:none}}
+
+/* Criar imagem: prévia 4:5 proporcional, texto central sempre visível */
+#folha{max-height:min(88dvh,760px)}
+.img-cabeca{margin-bottom:10px}
+#img-previa{position:relative;width:min(100%,420px,calc(52dvh*.8));aspect-ratio:4/5;margin:0 auto 12px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:9% 8% 13%;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.img-texto{font-size:var(--img-tam,22px);font-style:italic;line-height:1.42;text-wrap:balance}
+.img-ref{margin-top:18px;font-size:17px;font-weight:700}
+.img-assinatura{position:absolute;left:0;right:0;bottom:5%;font-family:system-ui,sans-serif;font-size:13px;opacity:.92}
+.img-opcoes{justify-content:center;margin-bottom:8px}
+@media(max-width:560px){#img-previa{width:min(100%,calc(48dvh*.8))}.img-ref{font-size:15px}}
