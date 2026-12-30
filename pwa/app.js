@@ -670,7 +670,7 @@ function carregarEstudosFolha(cod, cap, ver, texto) {
           if (!itens.length) return vazio(corpo);
           corpo.innerHTML = itens.map(n=>`<div class="f-item"><strong>${esc(n[2])}</strong><p>${esc(n[3])}</p><p class="muted">${esc(n[4]||"")}</p></div>`).join("");
         } else if (id === "pessoas") {
-          const ids = (d.pessoas || {})[cap+":"+ver] || [];
+          const mapaPessoas = await buscar(`dados/pessoas-versiculo/${cod}.json`); const ids = (mapaPessoas || {})[cap+":"+ver] || [];
           if (!ids.length) return vazio(corpo);
           const todas = await buscar("dados/pessoas.json"); if (!todas) return vazio(corpo);
           corpo.innerHTML = `<p class="muted">Fonte humana — Theographic (CC BY-SA 4.0); nomes e resumo em inglês na fonte.</p>` + ids.map(pid=>{const x=todas[pid];if(!x)return "";
