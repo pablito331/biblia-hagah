@@ -133,3 +133,7 @@ header .titulo{flex:1;min-width:0}
 .dia-semana.hoje{color:var(--dourado);text-decoration:none}.dia-semana.hoje i{border-color:var(--dourado);box-shadow:0 0 0 3px color-mix(in srgb,var(--dourado) 28%,transparent)}
 .dia-semana.hoje.lido i{background:var(--verde);color:#fff}
 @media(max-width:420px){.dia-semana i{width:36px;height:36px}.semana{gap:4px}}
+.sequencia-card{text-align:center}
+.sequencia-topo{justify-content:center}
+.semana{max-width:560px;margin-left:auto;margin-right:auto}
+.sequencia-card p{margin-bottom:2px}
