@@ -441,7 +441,7 @@
           textos.appendChild(el("span", "hc-quem", nomeExibido(c.pessoa)));
           var detalhe = detalheExibido(c.pessoa);
           if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
-          textos.appendChild(el("div", "hc-texto", c.texto));
+          textos.appendChild(el("div", "hc-texto", c.texto + (c.editado_em ? "  (editado)" : "")));
           var cc = estado.curtidasComentarios[c.id] || { total: 0, eu: false, minha: null, contagens: {} };
           var linhaReacoes = el("div", "hc-reacoes");
           REACOES.forEach(function (r) {
@@ -463,6 +463,9 @@
             li.appendChild(comp);
           }
           if (c.pessoa.souEu) {
+            var editar = botao("✏️", "hc-fechar", function () { editarComentario(c); });
+            editar.setAttribute("aria-label", "Editar meu comentário");
+            li.appendChild(editar);
             var apagar = botao("🗑", "hc-fechar", function () { apagarComentario(c.id); });
             apagar.setAttribute("aria-label", "Apagar meu comentário");
             li.appendChild(apagar);
@@ -505,7 +508,7 @@
       return Promise.all([
         rest("GET", "/rest/v1/curtidas_dia?select=perfil_id,criado_em,tipo&data=eq." + data +
           "&order=criado_em.asc&limit=500", null, { prefer: "count=exact" }),
-        rest("GET", "/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em" +
+        rest("GET", "/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em,editado_em" +
           "&removido=eq.false&data=eq." + data + "&order=criado_em.asc&limit=500",
           null, { prefer: "count=exact" })
       ]).then(function (respostas) {
@@ -563,7 +566,7 @@
           }));
           estado.comentarios = ordenar(comentarios.map(function (c) {
             return { id: c.id, perfil_id: c.perfil_id, texto: c.texto,
-              criado_em: c.criado_em,
+              criado_em: c.criado_em, editado_em: c.editado_em,
               pessoa: pessoa(ctx, c.perfil_id, estado.perfisPorId) };
           }));
           estado.totalCurtidas = respostas[0].total != null
@@ -717,6 +720,21 @@
           ? "Denúncia enviada para a moderação. Obrigado."
           : "Não consegui enviar a denúncia agora.";
       });
+    }
+    function editarComentario(c) {
+      var novo = prompt("Editar comentário", c.texto);
+      if (novo == null) return; novo = novo.trim();
+      if (!novo || novo === c.texto) return;
+      rest("PATCH", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(c.id),
+        { texto: novo, editado_em: new Date().toISOString(), status_moderacao: "publicado", motivo_moderacao: null },
+        { prefer: "return=representation" }).then(function (r) {
+          if (!ctx.vivo()) return;
+          if (!r.ok) { status.textContent = "Não consegui editar o comentário agora."; return; }
+          var criado = Array.isArray(r.dados) ? r.dados[0] : null;
+          status.textContent = criado && criado.status_moderacao === "revisao"
+            ? "Comentário editado e segurado para revisão da moderação." : "Comentário editado.";
+          carregarListas();
+        });
     }
     function apagarComentario(id) {
       // Soft delete com registro: nada some silenciosamente.
@@ -1501,7 +1519,7 @@
     });
     if (!ctx.logado || !moderador) return;
     Promise.all([
-      getLista("/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em," +
+      getLista("/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em,editado_em," +
         "status_moderacao,motivo_moderacao,igreja_id" +
         "&status_moderacao=eq.revisao&order=criado_em.asc&limit=100"),
       getLista("/rest/v1/denuncias?select=id,comentario_id,motivo,criado_em" +
@@ -1542,7 +1560,7 @@
           "Segurado: " + (c.motivo_moderacao || "revisão") +
           (c.igreja_id && nomeIgreja(ctx, c.igreja_id)
             ? " · " + nomeIgreja(ctx, c.igreja_id) : "")));
-        textos.appendChild(el("div", "hc-texto", c.texto));
+        textos.appendChild(el("div", "hc-texto", c.texto + (c.editado_em ? "  (editado)" : "")));
         var linha = el("div", "hc-acoes");
         linha.appendChild(botao("Aprovar", null, function () { agir(c, true); }));
         linha.appendChild(botao("Remover", "secundario", function () { agir(c, false); }));
