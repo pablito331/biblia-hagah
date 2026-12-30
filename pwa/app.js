@@ -1135,9 +1135,11 @@ async function renderPerfil() {
     const caixa = $("#perfil-igrejas-sugestoes"); if (!caixa) return;
     const cidade = semAcentoP($("#perfil-cidade").value.trim());
     const busca = semAcentoP($("#perfil-igreja").value.trim());
-    const lista = igrejasCadastradas.filter((i) =>
+    const lista = igrejasCadastradas.filter((i) => !i.igreja_mae_id &&
       (!cidade || semAcentoP(i.cidade).includes(cidade) || cidade.includes(semAcentoP(i.cidade))) &&
-      (!busca || semAcentoP([i.nome, i.denominacao, i.detalhes].filter(Boolean).join(" ")).includes(busca)));
+      (!busca || semAcentoP([i.nome, i.denominacao, i.detalhes,
+        ...igrejasCadastradas.filter((f) => f.igreja_mae_id === i.id).map((f) => f.nome)]
+        .filter(Boolean).join(" ")).includes(busca)));
     caixa.innerHTML = lista.length
       ? `<p class="muted">Igrejas cadastradas${cidade ? " em " + esc($("#perfil-cidade").value) : ""}:</p>` +
         lista.map((i) => `<button type="button" class="secundario" data-igreja-id="${esc(i.id)}" style="display:block;width:100%;text-align:left;margin:4px 0">${igrejaEscolhidaId === i.id ? "✓ " : ""}${esc(i.nome)} <span class="muted">${esc([i.cidade, i.estado].filter(Boolean).join("/"))}</span></button>`).join("")

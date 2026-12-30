@@ -1074,6 +1074,16 @@
     }).join(" · ");
   }
 
+  function filiaisDe(ctx, igreja) {
+    return (ctx.igrejas || []).filter(function (i) {
+      return i.igreja_mae_id && igreja && i.igreja_mae_id === igreja.id;
+    });
+  }
+  function maeDe(ctx, igreja) {
+    return igreja && igreja.igreja_mae_id
+      ? (ctx.igrejaPorId || {})[igreja.igreja_mae_id] || null : null;
+  }
+
   // ---------- página da igreja ----------
   function paginaIgreja(ctx, corpo, igreja, voltar, mensagem) {
     corpo.innerHTML = "";
@@ -1115,6 +1125,60 @@
     }
     if (linhaAcoes.childNodes.length) corpo.appendChild(linhaAcoes);
     corpo.appendChild(statusPagina);
+
+    // Filial: aponta para a mãe. Mãe: congregações dentro da página,
+    // sem card separado na lista da cidade.
+    var mae = maeDe(ctx, igreja);
+    if (mae) {
+      corpo.appendChild(botao("⛪ Congregação de " + mae.nome, "secundario",
+        function () { paginaIgreja(ctx, corpo, mae, voltar); }));
+    }
+    var filiais = filiaisDe(ctx, igreja);
+    if (filiais.length) {
+      corpo.appendChild(el("h4", null,
+        "Congregações nesta cidade (" + filiais.length + ")"));
+      filiais.forEach(function (filial) {
+        var linhaF = el("div", "hc-igreja hc-igreja-card");
+        var textosF = el("span", "hc-nome");
+        var voltarMae = function () { paginaIgreja(ctx, corpo, igreja, voltar); };
+        textosF.appendChild(botao(filial.nome || "", "hc-expandir", function () {
+          paginaIgreja(ctx, corpo, filial, voltarMae);
+        }));
+        var metaF = metaIgreja(filial, true);
+        if (metaF) textosF.appendChild(el("div", "muted", metaF));
+        var topoF = el("div", "hc-igreja-topo");
+        topoF.appendChild(logoIgreja(filial, false));
+        topoF.appendChild(textosF);
+        linhaF.appendChild(topoF);
+        var tipoF = ctx.vinculos[filial.id] ||
+          (filial.id === ctx.minhaIgrejaId ? "membro" : null);
+        if (tipoF === "membro") linhaF.appendChild(el("span", "selo", "Minha igreja"));
+        else if (tipoF === "seguidor") linhaF.appendChild(el("span", "selo", "Seguindo"));
+        var acoesF = el("div", "hc-igreja-acoes");
+        var chegarF = linkComoChegar(filial);
+        if (chegarF) acoesF.appendChild(chegarF);
+        if (ctx.logado && tipoF !== "membro") {
+          var redesenharMae = function (msg) {
+            paginaIgreja(ctx, corpo, igreja, voltar, msg);
+          };
+          if (tipoF === "seguidor") {
+            acoesF.appendChild(botao("Deixar de seguir", "secundario", function () {
+              removerVinculo(ctx, filial, statusPagina, redesenharMae,
+                "Você deixou de seguir " + filial.nome + ".");
+            }));
+          } else {
+            acoesF.appendChild(botao("Seguir", null, function () {
+              seguirIgreja(ctx, filial, statusPagina, redesenharMae);
+            }));
+          }
+        }
+        linhaF.appendChild(acoesF);
+        cardIgrejaClicavel(linhaF, function () {
+          paginaIgreja(ctx, corpo, filial, voltarMae);
+        });
+        corpo.appendChild(linhaF);
+      });
+    }
 
     // Redes sociais cadastradas nos detalhes: links oficiais; postagens
     // só por embed oficial quando houver URL de página/post cadastrada.
@@ -1312,7 +1376,7 @@
       // escolher a cidade (busca de cidade + cidades cadastradas).
       var cidadesMap = {};
       ctx.igrejas.forEach(function (i) {
-        if (!i.cidade) return;
+        if (!i.cidade || i.igreja_mae_id) return;
         var chave = semAcento(i.cidade) + "|" + semAcento(i.estado || "");
         if (!cidadesMap[chave]) cidadesMap[chave] = {
           chave: chave, cidade: i.cidade, estado: i.estado || "", total: 0
@@ -1440,15 +1504,19 @@
         lista.innerHTML = "";
         var q = semAcento(busca.value.trim());
         btnLimpar.hidden = !busca.value;
-        var filtradas = ctx.igrejas.filter(function (i) {
-          if (semAcento(i.cidade || "") !== semAcento(escolhida.cidade) ||
-              semAcento(i.estado || "") !== semAcento(escolhida.estado)) return false;
+        function casaIgreja(i) {
           if (!q) return true;
           var tudo = semAcento([i.nome, i.denominacao,
             i.endereco, i.detalhes].filter(Boolean).join(" "));
           return q.split(/\s+/).every(function (parte) {
             return tudo.indexOf(parte) >= 0;
           });
+        }
+        var filtradas = ctx.igrejas.filter(function (i) {
+          if (i.igreja_mae_id) return false; // filial mora dentro da mãe
+          if (semAcento(i.cidade || "") !== semAcento(escolhida.cidade) ||
+              semAcento(i.estado || "") !== semAcento(escolhida.estado)) return false;
+          return casaIgreja(i) || filiaisDe(ctx, i).some(casaIgreja);
         }).slice().sort(function (a, b) { return ordem(a) - ordem(b); });
         lista.appendChild(el("p", "muted", filtradas.length +
           (filtradas.length === 1 ? " igreja em " : " igrejas em ") +
@@ -1467,6 +1535,10 @@
           textos.appendChild(nomeBtn);
           var meta = metaIgreja(igreja, true);
           if (meta) textos.appendChild(el("div", "muted", meta));
+          var nFiliais = filiaisDe(ctx, igreja).length;
+          if (nFiliais) textos.appendChild(el("div", "muted",
+            "⛪ " + nFiliais + (nFiliais === 1
+              ? " congregação nesta cidade" : " congregações nesta cidade")));
           var topo = el("div", "hc-igreja-topo");
           topo.appendChild(logoIgreja(igreja, false));
           topo.appendChild(textos);
@@ -1689,7 +1761,7 @@
       carregarLivros(),
       window.HagahSupabase && typeof window.HagahSupabase.igrejas === "function"
         ? window.HagahSupabase.igrejas().catch(function () { return null; })
-        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url" +
+        : getLista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,igreja_mae_id" +
             "&ativa=eq.true&order=cidade.asc,nome.asc"),
       ctx.logado
         ? getLista("/rest/v1/perfis?select=id,nome,cidade,igreja_id,mostrar_nome," +
@@ -1979,9 +2051,14 @@
         var t = semAcento(texto);
         return partes.every(function (parte) { return t.indexOf(parte) >= 0; });
       }
+      var igrejasVistas = {};
       var igrejas = (ctx.igrejas || []).filter(function (i) {
         return casa([i.nome, i.cidade, i.estado, i.denominacao, i.endereco,
           i.detalhes].filter(Boolean).join(" "));
+      }).map(function (i) { return maeDe(ctx, i) || i; })
+      .filter(function (i) {
+        if (igrejasVistas[i.id]) return false;
+        igrejasVistas[i.id] = true; return true;
       }).slice(0, 10);
       if (igrejas.length) {
         resultados.appendChild(el("h3", null, "Igrejas"));

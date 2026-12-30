@@ -74,7 +74,7 @@ async function render(raiz){raizAtual=raiz;
  const podeAprovar=ehAdmin||equipe.some(p=>p.pode_aprovar);
  const podeGerenciar=ehAdmin||equipe.some(p=>p.pode_gerenciar);
  const pastorIgrejas=[...new Set(ps.filter(p=>p.papel==="pastor"&&p.igreja_id).map(p=>p.igreja_id))];
- let igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,ativa&order=cidade.asc,nome.asc");
+ let igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,igreja_mae_id,ativa&order=cidade.asc,nome.asc");
  if(!ehAdmin&&!equipe.length)igrejas=igrejas.filter(i=>pastorIgrejas.includes(i.id));
  const nomeIgreja=id=>(igrejas.find(i=>i.id===id)||{}).nome||"Geral";
  let escopo=ehAdmin||equipe.length?"":(pastorIgrejas[0]||"");
@@ -145,12 +145,13 @@ async function render(raiz){raizAtual=raiz;
    <input type="hidden" name="id">${campo("Nome",`<input name="nome" required>`)}
    <div class="hc-dois"><label>Cidade<input name="cidade" required></label><label>Estado<input name="estado" maxlength="2"></label></div>
    ${campo("Endereço",`<input name="endereco">`)}${campo("Denominação",`<input name="denominacao">`)}
+   ${campo("Igreja mãe (se for filial/congregação)",`<select name="igreja_mae_id"><option value="">Nenhuma — igreja mãe/independente</option>${igrejas.filter(i=>!i.igreja_mae_id).map(i=>`<option value="${i.id}">${esc(i.nome)} — ${esc(i.cidade||"")}</option>`).join("")}</select>`)}
    ${campo("Detalhes públicos",`<textarea name="detalhes" rows="3"></textarea>`)}
    ${campo("Logo da igreja (URL)",`<input name="logo_url" type="url" placeholder="https://…">`)}
    ${campo("Enviar logo (imagem leve, até 2 MB)",`<input name="logo_arquivo" type="file" accept="image/jpeg,image/png,image/webp">`)}
    <div id="adm-logo-preview" class="muted">Sem logo, o app mostra as iniciais da igreja.</div>
    <label class="hc-check"><input name="ativa" type="checkbox" checked> Ativa</label><button>Salvar igreja</button></form>
-   ${igrejas.map(i=>`<div class="hc-igreja">${i.logo_url?`<img src="${esc(i.logo_url)}" alt="" loading="lazy" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">`:""}<span class="hc-nome"><strong>${esc(i.nome)}</strong><div class="muted">${esc(i.cidade||"")}/${esc(i.estado||"")} · ${i.ativa?"ativa":"inativa"}</div></span><button class="secundario" data-igreja-editar="${i.id}">Editar</button></div>`).join("")}
+   ${igrejas.map(i=>`<div class="hc-igreja">${i.logo_url?`<img src="${esc(i.logo_url)}" alt="" loading="lazy" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">`:""}<span class="hc-nome"><strong>${esc(i.nome)}</strong><div class="muted">${i.igreja_mae_id?"↳ congregação de "+esc(nomeIgreja(i.igreja_mae_id))+" · ":""}${esc(i.cidade||"")}/${esc(i.estado||"")} · ${i.ativa?"ativa":"inativa"}</div></span><button class="secundario" data-igreja-editar="${i.id}">Editar</button></div>`).join("")}
    <h3>Papéis</h3><div id="adm-papeis"><p class="muted">Carregando papéis…</p></div></section>`:""}
   ${ehAdmin||podeGerenciar||pastorIgrejas.length?`<section class="card"><h2>🗓️ Trocas do dia/semana</h2><form id="adm-troca" class="hc-form">
    ${campo("Tipo",`<select name="tipo">${opcoes([["dia","Dia"],["semana","Semana"]],"dia")}</select>`)}
@@ -181,7 +182,8 @@ async function render(raiz){raizAtual=raiz;
   if(ehAdmin){
    const form=corpo.querySelector("#adm-igreja");
    corpo.querySelectorAll("[data-igreja-editar]").forEach(b=>b.onclick=()=>{const i=igrejas.find(x=>x.id===b.dataset.igrejaEditar);if(!i)return;
-    ["id","nome","cidade","estado","endereco","denominacao","detalhes","logo_url"].forEach(k=>form.elements[k].value=i[k]||"");form.elements.ativa.checked=!!i.ativa;
+    ["id","nome","cidade","estado","endereco","denominacao","detalhes","logo_url","igreja_mae_id"].forEach(k=>form.elements[k].value=i[k]||"");form.elements.ativa.checked=!!i.ativa;
+    [...form.elements.igreja_mae_id.options].forEach(o=>o.disabled=o.value===i.id);
     const pv=corpo.querySelector("#adm-logo-preview");if(pv)pv.innerHTML=i.logo_url?`<img src="${esc(i.logo_url)}" alt="Logo atual" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:"Sem logo, o app mostra as iniciais da igreja.";
     form.scrollIntoView({behavior:"smooth"});});
    async function logoLeve(arquivo){
@@ -201,7 +203,7 @@ async function render(raiz){raizAtual=raiz;
       ext:(arquivo.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg"};
    }
    form.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),id=f.get("id");
-    const dados={nome:f.get("nome"),cidade:f.get("cidade"),estado:f.get("estado")||null,endereco:f.get("endereco")||null,denominacao:f.get("denominacao")||null,detalhes:f.get("detalhes")||null,logo_url:f.get("logo_url")||null,ativa:f.get("ativa")==="on",atualizado_em:new Date().toISOString()};
+    const dados={nome:f.get("nome"),cidade:f.get("cidade"),estado:f.get("estado")||null,endereco:f.get("endereco")||null,denominacao:f.get("denominacao")||null,detalhes:f.get("detalhes")||null,logo_url:f.get("logo_url")||null,igreja_mae_id:f.get("igreja_mae_id")||null,ativa:f.get("ativa")==="on",atualizado_em:new Date().toISOString()};
     const arquivo=form.elements.logo_arquivo&&form.elements.logo_arquivo.files[0];
     try{
      let igrejaId=id;
@@ -224,7 +226,7 @@ async function render(raiz){raizAtual=raiz;
        :await rest("POST","/rest/v1/igrejas",{...dados,criada_por:s.id});
      if(!r.ok)throw new Error("salvar");
      status("Igreja salva.");
-     igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,ativa&order=cidade.asc,nome.asc");desenhar();
+     igrejas=await lista("/rest/v1/igrejas?select=id,nome,cidade,estado,endereco,denominacao,detalhes,logo_url,igreja_mae_id,ativa&order=cidade.asc,nome.asc");desenhar();
     }catch(err){status(err&&err.message==="logo grande"?"Logo grande demais (máximo 2 MB).":"Não consegui salvar a igreja ou enviar a logo.");}};
    const [todosPapeis,todosPerfis]=await Promise.all([
     lista("/rest/v1/papeis?select=id,perfil_id,papel,igreja_id,titulo,pode_aprovar,pode_gerenciar,ativo&order=criado_em.desc&limit=300"),
