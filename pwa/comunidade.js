@@ -1982,49 +1982,223 @@
         secao.innerHTML="";secaoMomentos(ctx,secao);
       }).catch(function(){btnGraca.disabled=false;statusGraca.textContent="Não consegui publicar agora.";});
     }
-    function circulo(rotulo,foto,emoji,acao){
-      var b=botao("","secundario",acao);b.style.cssText="display:grid;justify-items:center;gap:5px;border:0;background:none;min-width:72px";
-      var c=el("span",null,foto?"":emoji);
-      c.style.cssText="width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:27px;border:3px solid var(--dourado);background:var(--cartao);overflow:hidden";
-      if(foto){var img=el("img");img.src=foto;img.alt="";img.referrerPolicy="no-referrer";img.style.cssText="width:100%;height:100%;object-fit:cover";c.appendChild(img);}
+    var REACOES_GRACA=[["amem","🙏 Amém"],["eita_gloria","🔥 Eita glória!"],["aleluia","🎶 Aleluia!"],["gloria_a_deus","🙌 Glória a Deus!"],["tocou_alma","🫂 Tocou na alma"]];
+    function circulo(rotulo,miniatura,emoji,acao){
+      var b=botao("","secundario",acao);b.style.cssText="display:grid;justify-items:center;gap:5px;border:0;background:none;min-width:72px;padding:0";
+      var c=el("span",null,miniatura?"":emoji);
+      c.style.cssText="width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:27px;border:3px solid var(--dourado);background:var(--cartao);overflow:hidden;position:relative";
+      if(miniatura){var img=el("img");img.src=miniatura;img.alt="";img.referrerPolicy="no-referrer";img.loading="lazy";img.style.cssText="width:100%;height:100%;object-fit:cover";c.appendChild(img);}
       b.appendChild(c);var n=el("span",null,rotulo);n.style.cssText="font-size:12px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";b.appendChild(n);
-      fileira.appendChild(b);
-    }
-    function mostrar(titulo,linhas){
-      detalhe.innerHTML="";detalhe.appendChild(el("h3",null,titulo));
-      if(!linhas.length)detalhe.appendChild(el("p","muted","Nada recente por aqui ainda."));
-      linhas.forEach(function(t){var d=el("div","hc-igreja");d.appendChild(el("span","hc-nome",t));detalhe.appendChild(d);});
+      fileira.appendChild(b);return b;
     }
     circulo("Publicar","","➕",function(){formGraca.style.display="flex";});
-    Promise.all([
-      getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq."+encodeURIComponent(ctx.sessao.id)),
-      getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+encodeURIComponent(ctx.sessao.id)),
-      getLista("/rest/v1/gracas_hoje?select=id,perfil_id,igreja_id,tipo,texto,referencia,midia_url,criado_em,expira_em&expira_em=gt."+encodeURIComponent(new Date().toISOString())+"&status_moderacao=eq.publicado&order=criado_em.desc&limit=60")
-    ]).then(function(r){
-      var pessoas=(r[0]||[]).map(function(x){return x.seguido_id;});
-      var igrejas=(r[1]||[]).map(function(x){return x.igreja_id;});
-      var gracas=r[2]||[];
-      gracas.forEach(function(g){
-        circulo(g.tipo==="foto"?"Foto":g.tipo==="video"?"Vídeo":g.tipo==="estudo"?"Estudo":"Versículo","",
-          g.tipo==="foto"?"📷":g.tipo==="video"?"🎬":g.tipo==="estudo"?"📚":"📖",function(){
-            detalhe.innerHTML="";
-            if(g.midia_url&&g.tipo==="foto"){var img=el("img");img.src=g.midia_url;img.alt="Graça de hoje";img.style.cssText="max-width:100%;border-radius:14px";detalhe.appendChild(img);}
-            if(g.midia_url&&g.tipo==="video"){var v=el("video");v.src=g.midia_url;v.controls=true;v.playsInline=true;v.style.cssText="max-width:100%;border-radius:14px";detalhe.appendChild(v);}
-            if(g.texto)detalhe.appendChild(el("p",null,g.texto));
-            if(g.referencia)detalhe.appendChild(el("p","muted",g.referencia));
-            detalhe.appendChild(el("p","muted","Some em 24 horas · moderação ativa"));
-          });
-      });
-      var autores=[...new Set(gracas.map(function(g){return g.perfil_id;}))];
-      if(autores.length){
-        getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto,mapa_personalizacao&id=in.("+autores.join(",")+")")
-        .then(function(perfis){
-          var mapa={};(perfis||[]).forEach(function(x){mapa[x.id]=x;});
-          // renomeia círculos já criados não é simples; detalhe mostra autor ao abrir via título guardado
-          gracas.forEach(function(g){var a=mapa[g.perfil_id];g._autor=a&&a.mostrar_nome?a.nome:"";});
-        });
+
+    function abrirGraca(grupos,gi,ii){
+      var antigo=document.getElementById("graca-tela");if(antigo)antigo.remove();
+      var tela=el("div");tela.id="graca-tela";tela.setAttribute("role","dialog");tela.setAttribute("aria-label","Graça de hoje");
+      tela.style.cssText="position:fixed;inset:0;z-index:120;background:#0d100b;color:#fffdf7;display:flex;flex-direction:column;overflow:hidden";
+      document.body.appendChild(tela);
+      var pausado=false,restante=6000,inicio=0,timer=null,raf=null,videoAtual=null,comentariosAbertos=false;
+      function pararTimer(){if(timer)clearTimeout(timer);timer=null;if(raf)cancelAnimationFrame(raf);raf=null;}
+      function fechar(){pararTimer();if(videoAtual)videoAtual.pause();tela.remove();document.removeEventListener("keydown",tecla);}
+      function tecla(e){if(e.key==="Escape")fechar();if(e.key==="ArrowRight")avancar(1);if(e.key==="ArrowLeft")avancar(-1);if(e.key===" "){e.preventDefault();alternarPausa();}}
+      document.addEventListener("keydown",tecla);
+      function avancar(d){
+        pararTimer();if(videoAtual)videoAtual.pause();
+        ii+=d;
+        if(ii>=grupos[gi].itens.length){gi+=1;ii=0;}
+        if(ii<0){gi-=1;if(gi>=0)ii=grupos[gi].itens.length-1;}
+        if(gi>=grupos.length||gi<0){fechar();return;}
+        comentariosAbertos=false;desenhar();
       }
-    }).catch(function(){secao.innerHTML="";});
+      function alternarPausa(){
+        pausado=!pausado;
+        if(pausado){restante=Math.max(0,restante-(Date.now()-inicio));pararTimer();if(videoAtual)videoAtual.pause();}
+        else{inicio=Date.now();agendar();if(videoAtual)videoAtual.play().catch(function(){});}
+        var b=tela.querySelector("#graca-pausar");if(b)b.textContent=pausado?"▶ Continuar":"⏸ Pausar";
+      }
+      function agendar(){
+        pararTimer();inicio=Date.now();
+        var barra=tela.querySelector("#graca-progresso-atual");
+        function passo(){
+          var fracao=restante?Math.min(1,(Date.now()-inicio)/restante):1;
+          if(barra)barra.style.width=(fracao*100)+"%";
+          if(fracao<1&&!pausado)raf=requestAnimationFrame(passo);
+        }
+        passo();timer=setTimeout(function(){avancar(1);},restante);
+      }
+      function desenhar(){
+        var grupo=grupos[gi],g=grupo.itens[ii];pausado=false;restante=g.tipo==="video"?15000:6000;videoAtual=null;
+        tela.innerHTML="";
+        var topo=el("div");topo.style.cssText="padding:calc(10px + env(safe-area-inset-top)) 14px 8px;display:grid;gap:10px;z-index:3";
+        var barras=el("div");barras.style.cssText="display:flex;gap:5px";
+        grupo.itens.forEach(function(_,i){
+          var trilho=el("div");trilho.style.cssText="flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.32);overflow:hidden";
+          var dentro=el("div");dentro.style.cssText="height:100%;background:#fff;width:"+(i<ii?100:0)+"%";
+          if(i===ii)dentro.id="graca-progresso-atual";
+          trilho.appendChild(dentro);barras.appendChild(trilho);
+        });
+        topo.appendChild(barras);
+        var cab=el("div");cab.style.cssText="display:flex;align-items:center;gap:10px";
+        if(grupo.foto){var av=el("img");av.src=grupo.foto;av.alt="";av.referrerPolicy="no-referrer";av.style.cssText="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--dourado)";cab.appendChild(av);}
+        var quem=el("div");quem.style.cssText="flex:1;min-width:0";
+        quem.appendChild(el("strong",null,grupo.nome||"Graça de hoje"));
+        quem.appendChild(el("div",null,new Date(g.criado_em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · some em 24h"));
+        quem.lastChild.style.cssText="font-size:12px;opacity:.8";
+        cab.appendChild(quem);
+        var btnPausar=botao("⏸ Pausar","secundario",alternarPausa);btnPausar.id="graca-pausar";
+        var btnFechar=botao("✕","secundario",fechar);btnFechar.setAttribute("aria-label","Fechar");
+        cab.appendChild(btnPausar);cab.appendChild(btnFechar);topo.appendChild(cab);tela.appendChild(topo);
+
+        var palco=el("div");palco.style.cssText="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 14px;overflow:hidden";
+        if(g.midia_url&&g.tipo==="foto"){var img=el("img");img.src=g.midia_url;img.alt=g.texto||"Graça de hoje";img.style.cssText="max-width:100%;max-height:100%;object-fit:contain;border-radius:16px";palco.appendChild(img);}
+        else if(g.midia_url&&g.tipo==="video"){
+          videoAtual=el("video");videoAtual.src=g.midia_url;videoAtual.playsInline=true;videoAtual.controls=false;
+          videoAtual.style.cssText="max-width:100%;max-height:100%;border-radius:16px;background:#000";
+          videoAtual.addEventListener("loadedmetadata",function(){if(isFinite(videoAtual.duration)&&videoAtual.duration>0){restante=Math.min(60000,videoAtual.duration*1000);if(!pausado)agendar();}});
+          videoAtual.addEventListener("ended",function(){avancar(1);});
+          palco.appendChild(videoAtual);videoAtual.play().catch(function(){});
+        }
+        if(g.texto||g.referencia){
+          var caixa=el("div");caixa.style.cssText=(g.midia_url?"position:absolute;left:22px;right:22px;bottom:18px;background:rgba(0,0,0,.58);backdrop-filter:blur(6px);":"max-width:680px;text-align:center;")+"border-radius:16px;padding:18px";
+          if(g.texto){var t=el("p",null,g.texto);t.style.cssText="font-family:Georgia,serif;font-size:clamp(22px,5vw,38px);line-height:1.4;margin:0;white-space:pre-wrap";caixa.appendChild(t);}
+          if(g.referencia){var r=el("p",null,g.referencia);r.style.cssText="font-weight:700;margin:12px 0 0;opacity:.9";caixa.appendChild(r);}
+          palco.appendChild(caixa);
+        }
+        [["‹",-1,"left:0"],["›",1,"right:0"]].forEach(function(z){
+          var zona=botao(z[0],"",function(){avancar(z[1]);});
+          zona.setAttribute("aria-label",z[1]<0?"Anterior":"Próxima");
+          zona.style.cssText="position:absolute;top:0;bottom:0;"+z[2]+";width:18%;background:transparent;border:0;color:rgba(255,255,255,.75);font-size:42px;z-index:2";
+          palco.appendChild(zona);
+        });
+        palco.addEventListener("pointerdown",function(e){if(e.target.tagName!=="BUTTON"&&!pausado)alternarPausa();});
+        palco.addEventListener("pointerup",function(){if(pausado&&!comentariosAbertos)alternarPausa();});
+        tela.appendChild(palco);
+
+        var rodape=el("div");rodape.style.cssText="padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;z-index:3;background:linear-gradient(180deg,transparent,rgba(0,0,0,.55))";
+        var linhaReacoes=el("div");linhaReacoes.style.cssText="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px";
+        var botoes={};
+        REACOES_GRACA.forEach(function(r){
+          var b=botao(r[1],"secundario",function(){reagir(r[0]);});
+          b.style.cssText="flex:1 0 auto;min-height:42px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35)";
+          botoes[r[0]]=b;linhaReacoes.appendChild(b);
+        });
+        rodape.appendChild(linhaReacoes);
+        var painel=el("div");painel.style.cssText="display:none;max-height:34dvh;overflow:auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px";
+        var listaComentarios=el("div");listaComentarios.style.cssText="display:grid;gap:10px;margin-bottom:10px";
+        var campo=el("input");campo.placeholder="Comentar…";campo.maxLength=1000;
+        campo.style.cssText="flex:1;min-width:0;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:11px 14px";
+        campo.addEventListener("focus",function(){if(!pausado)alternarPausa();});
+        var enviar=botao("Enviar",null,function(){comentar();});
+        var linhaCampo=el("div");linhaCampo.style.cssText="display:flex;gap:8px";linhaCampo.appendChild(campo);linhaCampo.appendChild(enviar);
+        painel.appendChild(listaComentarios);painel.appendChild(linhaCampo);rodape.appendChild(painel);
+        var btnComentarios=botao("💬 Comentários","secundario",function(){
+          comentariosAbertos=!comentariosAbertos;painel.style.display=comentariosAbertos?"block":"none";
+          if(comentariosAbertos){if(!pausado)alternarPausa();carregarComentarios();}
+        });
+        btnComentarios.style.cssText="justify-self:start;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35)";
+        rodape.appendChild(btnComentarios);tela.appendChild(rodape);
+
+        var minha=null,contagens={};
+        function pintarReacoes(){
+          REACOES_GRACA.forEach(function(r){
+            var n=contagens[r[0]]||0;
+            botoes[r[0]].textContent=r[1]+(n?" "+n:"");
+            botoes[r[0]].style.borderColor=minha===r[0]?"var(--dourado)":"rgba(255,255,255,.35)";
+            botoes[r[0]].style.boxShadow=minha===r[0]?"inset 0 -3px 0 var(--dourado)":"none";
+            botoes[r[0]].style.fontWeight=minha===r[0]?"800":"600";
+          });
+        }
+        function carregarReacoes(){
+          getLista("/rest/v1/gracas_reacoes?select=perfil_id,tipo&graca_id=eq."+encodeURIComponent(g.id)).then(function(lista){
+            contagens={};minha=null;
+            (lista||[]).forEach(function(x){contagens[x.tipo]=(contagens[x.tipo]||0)+1;if(x.perfil_id===ctx.sessao.id)minha=x.tipo;});
+            pintarReacoes();
+          });
+        }
+        function reagir(tipo){
+          var anterior=minha;
+          if(minha===tipo){
+            minha=null;contagens[tipo]=Math.max(0,(contagens[tipo]||1)-1);pintarReacoes();
+            rest("DELETE","/rest/v1/gracas_reacoes?graca_id=eq."+encodeURIComponent(g.id)+"&perfil_id=eq."+encodeURIComponent(ctx.sessao.id))
+              .then(function(r){if(!r.ok)carregarReacoes();});
+          }else{
+            if(anterior)contagens[anterior]=Math.max(0,(contagens[anterior]||1)-1);
+            minha=tipo;contagens[tipo]=(contagens[tipo]||0)+1;pintarReacoes();
+            garantirPerfil(ctx).then(function(){
+              return rest("POST","/rest/v1/gracas_reacoes?on_conflict=graca_id,perfil_id",
+                {graca_id:g.id,perfil_id:ctx.sessao.id,tipo:tipo},
+                {prefer:"resolution=merge-duplicates,return=minimal"});
+            }).then(function(r){if(!r.ok)carregarReacoes();});
+          }
+        }
+        function carregarComentarios(){
+          listaComentarios.innerHTML="Carregando…";
+          getLista("/rest/v1/gracas_comentarios?select=id,perfil_id,texto,criado_em,status_moderacao&graca_id=eq."+encodeURIComponent(g.id)+"&order=criado_em.asc&limit=100")
+          .then(function(lista){
+            lista=lista||[];btnComentarios.textContent="💬 Comentários"+(lista.length?" ("+lista.length+")":"");
+            if(!lista.length){listaComentarios.textContent="Nenhum comentário ainda.";return;}
+            var ids=[...new Set(lista.map(function(c){return c.perfil_id;}))];
+            return getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto&id=in.("+ids.join(",")+")").then(function(perfis){
+              var mapa={};(perfis||[]).forEach(function(p){mapa[p.id]=p;});
+              listaComentarios.innerHTML="";
+              lista.forEach(function(c){
+                var p=mapa[c.perfil_id],linha=el("div");linha.style.cssText="display:flex;gap:9px;align-items:flex-start";
+                if(p&&p.mostrar_foto&&p.foto_url){var f=el("img");f.src=p.foto_url;f.alt="";f.referrerPolicy="no-referrer";f.style.cssText="width:34px;height:34px;border-radius:50%;object-fit:cover";linha.appendChild(f);}
+                var corpo=el("div");corpo.style.cssText="flex:1;min-width:0";
+                corpo.appendChild(el("strong",null,p&&p.mostrar_nome?p.nome:"Alguém da comunidade"));
+                var tx=el("div",null,c.texto);tx.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";corpo.appendChild(tx);
+                if(c.status_moderacao==="revisao")corpo.appendChild(el("div",null,"Segurado para revisão."));
+                linha.appendChild(corpo);listaComentarios.appendChild(linha);
+              });
+            });
+          }).catch(function(){listaComentarios.textContent="Não consegui carregar os comentários.";});
+        }
+        function comentar(){
+          var texto=campo.value.trim();if(!texto)return;
+          enviar.disabled=true;
+          garantirPerfil(ctx).then(function(){
+            return rest("POST","/rest/v1/gracas_comentarios",
+              {graca_id:g.id,perfil_id:ctx.sessao.id,texto:texto},{prefer:"return=representation"});
+          }).then(function(r){
+            enviar.disabled=false;
+            if(r.ok){campo.value="";carregarComentarios();}
+            else listaComentarios.textContent="Não consegui comentar agora.";
+          }).catch(function(){enviar.disabled=false;});
+        }
+        campo.addEventListener("keydown",function(e){if(e.key==="Enter")comentar();});
+        carregarReacoes();carregarComentarios();
+        agendar();
+      }
+      desenhar();
+    }
+
+    Promise.all([
+      getLista("/rest/v1/gracas_hoje?select=id,perfil_id,igreja_id,tipo,texto,referencia,midia_url,criado_em,expira_em&expira_em=gt."+encodeURIComponent(new Date().toISOString())+"&status_moderacao=eq.publicado&order=criado_em.asc&limit=120")
+    ]).then(function(r){
+      var gracas=r[0]||[];
+      if(!gracas.length){detalhe.appendChild(el("p","muted","Ninguém postou ainda hoje. Toque em Publicar."));return;}
+      var autores=[...new Set(gracas.map(function(g){return g.perfil_id;}))];
+      return getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto&id=in.("+autores.join(",")+")").then(function(perfis){
+        var mapa={};(perfis||[]).forEach(function(p){mapa[p.id]=p;});
+        var grupos=[],porAutor={};
+        gracas.forEach(function(g){
+          if(!porAutor[g.perfil_id]){
+            var p=mapa[g.perfil_id];
+            porAutor[g.perfil_id]={id:g.perfil_id,nome:p&&p.mostrar_nome?p.nome:"Graça de hoje",
+              foto:p&&p.mostrar_foto?p.foto_url:"",itens:[]};
+            grupos.push(porAutor[g.perfil_id]);
+          }
+          porAutor[g.perfil_id].itens.push(g);
+        });
+        grupos.forEach(function(grupo,gi){
+          var primeiraFoto=grupo.itens.find(function(g){return g.tipo==="foto"&&g.midia_url;});
+          var miniatura=primeiraFoto?primeiraFoto.midia_url:grupo.foto;
+          var emoji=grupo.itens[0].tipo==="video"?"🎬":grupo.itens[0].tipo==="estudo"?"📚":"📖";
+          circulo(grupo.nome,miniatura,emoji,function(){abrirGraca(grupos,gi,0);});
+        });
+      });
+    }).catch(function(){});
   }
 
   function secaoNotificacoes(ctx, secao, modo) {
