@@ -448,6 +448,11 @@
             var apagar = botao("🗑", "hc-fechar", function () { apagarComentario(c.id); });
             apagar.setAttribute("aria-label", "Apagar meu comentário");
             li.appendChild(apagar);
+          } else if (ctx.logado) {
+            var denunciar = botao("⚑", "hc-fechar", function () { denunciarComentario(c.id); });
+            denunciar.setAttribute("aria-label", "Denunciar este comentário");
+            denunciar.title = "Denunciar";
+            li.appendChild(denunciar);
           }
           listaC.appendChild(li);
         });
@@ -636,7 +641,8 @@
       btnPublicar.disabled = true;
       garantirPerfil(ctx).then(function () {
         return rest("POST", "/rest/v1/comentarios_dia",
-          { perfil_id: ctx.sessao.id, data: v.data, texto: texto });
+          { perfil_id: ctx.sessao.id, data: v.data, texto: texto },
+          { prefer: "return=representation" });
       }).then(function (r) {
         btnPublicar.disabled = false;
         if (!ctx.vivo()) return;
@@ -649,7 +655,11 @@
         campo.value = "";
         form.hidden = true;
         btnComentar.setAttribute("aria-expanded", "false");
-        status.textContent = "";
+        var criado = Array.isArray(r.dados) ? r.dados[0] : null;
+        status.textContent = criado && criado.status_moderacao === "revisao"
+          ? "Seu comentário ficou segurado para revisão da moderação (" +
+            (criado.motivo_moderacao || "conteúdo sinalizado") + ")."
+          : "";
         carregarListas();
       });
     });
@@ -682,8 +692,38 @@
       if (!reg.eu && !consentiu()) { pedirConsentimento(fazer); return; }
       fazer();
     }
+    function registrarModeracao(comentarioId, acao, motivo) {
+      return rest("POST", "/rest/v1/moderacao_registro",
+        { comentario_id: comentarioId, acao: acao, motivo: motivo || null,
+          ator_id: ctx.sessao.id }, { prefer: "return=minimal" })
+        .catch(function () { return null; });
+    }
+    function denunciarComentario(id) {
+      var motivo = prompt("Denunciar este comentário. Motivo:\n" +
+        "1 palavrão/ofensa · 2 spam/link · 3 outro", "1");
+      if (motivo == null) return;
+      var rotulo = motivo === "2" ? "spam/link suspeito"
+        : motivo === "3" ? "outro" : "palavrão/ofensa";
+      garantirPerfil(ctx).then(function () {
+        return rest("POST", "/rest/v1/denuncias",
+          { denunciante_id: ctx.sessao.id, comentario_id: id, motivo: rotulo },
+          { prefer: "return=minimal" });
+      }).then(function (r) {
+        status.textContent = r && r.ok
+          ? "Denúncia enviada para a moderação. Obrigado."
+          : "Não consegui enviar a denúncia agora.";
+      });
+    }
     function apagarComentario(id) {
-      rest("DELETE", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(id))
+      // Soft delete com registro: nada some silenciosamente.
+      rest("PATCH", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(id),
+        { removido: true, status_moderacao: "removido",
+          motivo_moderacao: "removido pelo autor" },
+        { prefer: "return=minimal" })
+        .then(function (r) {
+          if (r.ok) registrarModeracao(id, "removido_pelo_autor", null);
+          return r;
+        })
         .then(function (r) {
           if (!ctx.vivo()) return;
           if (!r.ok) { status.textContent = "Não consegui apagar o comentário agora."; return; }
@@ -1450,6 +1490,100 @@
     secao.appendChild(cartao);
   }
 
+  // ---------- moderação (admin geral / pastor da própria igreja) ----------
+  function secaoModeracao(ctx, secao) {
+    var moderador = ctx.papeis.some(function (p) {
+      return p.papel === "admin" || p.papel === "pastor";
+    });
+    if (!ctx.logado || !moderador) return;
+    Promise.all([
+      getLista("/rest/v1/comentarios_dia?select=id,perfil_id,texto,criado_em," +
+        "status_moderacao,motivo_moderacao,igreja_id" +
+        "&status_moderacao=eq.revisao&order=criado_em.asc&limit=100"),
+      getLista("/rest/v1/denuncias?select=id,comentario_id,motivo,criado_em" +
+        "&resolvida=eq.false&order=criado_em.asc&limit=100")
+    ]).then(function (r) {
+      if (!ctx.vivo()) return;
+      var fila = r[0] || [], denuncias = r[1] || [];
+      if (!fila.length && !denuncias.length) return;
+      var cartao = el("div", "card");
+      cartao.appendChild(el("h2", null, "🛡️ Moderação"));
+      var status = el("p", "muted"); status.setAttribute("role", "status");
+      function registrar(id, acao, motivo) {
+        return rest("POST", "/rest/v1/moderacao_registro",
+          { comentario_id: id, acao: acao, motivo: motivo || null,
+            ator_id: ctx.sessao.id }, { prefer: "return=minimal" });
+      }
+      function agir(c, aprovar) {
+        rest("PATCH", "/rest/v1/comentarios_dia?id=eq." + encodeURIComponent(c.id),
+          aprovar
+            ? { status_moderacao: "publicado", removido: false,
+                motivo_moderacao: null, moderado_por: ctx.sessao.id,
+                moderado_em: new Date().toISOString() }
+            : { status_moderacao: "removido", removido: true,
+                moderado_por: ctx.sessao.id,
+                moderado_em: new Date().toISOString() },
+          { prefer: "return=minimal" }).then(function (resp) {
+          if (!ctx.vivo()) return;
+          if (!resp.ok) { status.textContent = "Não consegui moderar agora."; return; }
+          registrar(c.id, aprovar ? "aprovado" : "removido_moderacao",
+            c.motivo_moderacao);
+          secao.innerHTML = ""; secaoModeracao(ctx, secao);
+        });
+      }
+      fila.forEach(function (c) {
+        var item = el("div", "hc-comentario");
+        var textos = el("span"); textos.style.flex = "1";
+        textos.appendChild(el("div", "hc-detalhe",
+          "Segurado: " + (c.motivo_moderacao || "revisão") +
+          (c.igreja_id && nomeIgreja(ctx, c.igreja_id)
+            ? " · " + nomeIgreja(ctx, c.igreja_id) : "")));
+        textos.appendChild(el("div", "hc-texto", c.texto));
+        var linha = el("div", "hc-acoes");
+        linha.appendChild(botao("Aprovar", null, function () { agir(c, true); }));
+        linha.appendChild(botao("Remover", "secundario", function () { agir(c, false); }));
+        textos.appendChild(linha);
+        item.appendChild(textos);
+        cartao.appendChild(item);
+      });
+      denuncias.forEach(function (d) {
+        var item = el("div", "hc-comentario");
+        var textos = el("span"); textos.style.flex = "1";
+        textos.appendChild(el("div", "hc-texto", "⚑ Denúncia: " + d.motivo));
+        var linha = el("div", "hc-acoes");
+        linha.appendChild(botao("Remover comentário", "secundario", function () {
+          rest("PATCH", "/rest/v1/comentarios_dia?id=eq." +
+            encodeURIComponent(d.comentario_id),
+            { status_moderacao: "removido", removido: true,
+              motivo_moderacao: "denúncia: " + d.motivo,
+              moderado_por: ctx.sessao.id,
+              moderado_em: new Date().toISOString() },
+            { prefer: "return=minimal" }).then(function () {
+            registrar(d.comentario_id, "removido_denuncia", d.motivo);
+            rest("PATCH", "/rest/v1/denuncias?id=eq." + encodeURIComponent(d.id),
+              { resolvida: true, resolvida_por: ctx.sessao.id },
+              { prefer: "return=minimal" }).then(function () {
+              secao.innerHTML = ""; secaoModeracao(ctx, secao);
+            });
+          });
+        }));
+        linha.appendChild(botao("Manter e resolver", null, function () {
+          registrar(d.comentario_id, "denuncia_mantido", d.motivo);
+          rest("PATCH", "/rest/v1/denuncias?id=eq." + encodeURIComponent(d.id),
+            { resolvida: true, resolvida_por: ctx.sessao.id },
+            { prefer: "return=minimal" }).then(function () {
+            secao.innerHTML = ""; secaoModeracao(ctx, secao);
+          });
+        }));
+        textos.appendChild(linha);
+        item.appendChild(textos);
+        cartao.appendChild(item);
+      });
+      cartao.appendChild(status);
+      secao.appendChild(cartao);
+    });
+  }
+
   // ---------- montagem ----------
   function carregarBase(ctx, aoCarregar) {
     return Promise.all([
@@ -1759,17 +1893,20 @@
     var secaoAvisosEl = el("div");
     var secaoSugestoesEl = el("div");
     var secaoDevocionalEl = el("div");
+    var secaoModeracaoEl = el("div");
     raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
     raiz.appendChild(secaoSugestoesEl);
     raiz.appendChild(secaoDevocionalEl);
+    raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
       secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
       secaoAvisos(ctx, secaoAvisosEl);
       secaoSugestoes(ctx, secaoSugestoesEl);
+      secaoModeracao(ctx, secaoModeracaoEl);
     });
   }
 
