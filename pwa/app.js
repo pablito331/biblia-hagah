@@ -207,7 +207,7 @@ async function abrirAba(id) {
   window.scrollTo(0, 0);
 }
 $("#btn-perfil").onclick = () => abrirAba("perfil");
-const btnNotif=$("#btn-notificacoes"); if(btnNotif)btnNotif.onclick=()=>{abrirAba("comunidade");setTimeout(()=>{const c=[...document.querySelectorAll("#aba-comunidade .card h2")].find(h=>h.textContent.includes("Notificações"));if(c)c.scrollIntoView({behavior:"smooth"});},700);};
+const btnNotif=$("#btn-notificacoes"); if(btnNotif)btnNotif.onclick=()=>{if(window.HagahComunidade&&HagahComunidade.abrirNotificacoes)HagahComunidade.abrirNotificacoes(()=>abrirAba("perfil"));};
 $("#btn-igrejas").onclick = () => abrirAba("igrejas");
 
 // ---------- sequência / continuar / medalhas ----------

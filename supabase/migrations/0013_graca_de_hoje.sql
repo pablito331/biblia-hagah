@@ -1,3 +1,4 @@
+-- Aplicada no Supabase biblia-hagah em 29/12/2026 (autor = perfil_id; cron de limpeza ativo).
 create table if not exists public.gracas_hoje(
  id uuid primary key default gen_random_uuid(),
  perfil_id uuid not null references public.perfis(id) on delete cascade,
@@ -36,5 +37,11 @@ begin
   (select midia_caminho from public.gracas_hoje where expira_em<=now() and midia_caminho is not null);
  delete from public.gracas_hoje where expira_em<=now();
 end $$;
--- Agendar no Supabase (pg_cron), se disponível:
--- select cron.schedule('limpar-gracas-hoje','*/15 * * * *','select public.limpar_gracas_expiradas()');
+-- Limpeza automática a cada 15 minutos (pg_cron ativo no projeto).
+do $$
+begin
+ if exists(select 1 from pg_extension where extname='pg_cron') then
+  perform cron.unschedule(jobid) from cron.job where jobname='limpar-gracas-hoje';
+  perform cron.schedule('limpar-gracas-hoje','*/15 * * * *','select public.limpar_gracas_expiradas()');
+ end if;
+end $$;

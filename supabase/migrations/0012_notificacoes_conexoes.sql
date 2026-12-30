@@ -1,3 +1,4 @@
+-- Aplicada no Supabase biblia-hagah em 29/12/2026 (chaves em perfil_id).
 create or replace view public.conexoes_contagens as
 select p.id as perfil_id,
  (select count(*) from public.conexoes c where c.seguido_id=p.id) as caminham_com_ela,

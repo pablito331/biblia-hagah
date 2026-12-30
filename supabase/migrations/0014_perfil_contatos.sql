@@ -1,3 +1,4 @@
+-- Aplicada no Supabase biblia-hagah em 29/12/2026 (chave = perfil_id).
 create table if not exists public.perfil_contatos(
  perfil_id uuid primary key references public.perfis(id) on delete cascade,
  whatsapp text, instagram text, facebook text, youtube text,

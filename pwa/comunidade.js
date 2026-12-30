@@ -2294,7 +2294,6 @@
     var ctx = novoContexto(raiz, gen);
     raiz.innerHTML = "";
     var secaoMomentosEl = el("div");
-    var secaoNotifEl = el("div");
     var secaoBuscaEl = el("div");
     var secaoVersiculo = el("div");
     var secaoAvisosEl = el("div");
@@ -2302,7 +2301,6 @@
     var secaoDevocionalEl = el("div");
     var secaoModeracaoEl = el("div");
     raiz.appendChild(secaoMomentosEl);
-    raiz.appendChild(secaoNotifEl);
     raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
@@ -2311,7 +2309,6 @@
     raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
       secaoMomentos(ctx, secaoMomentosEl);
-      secaoNotificacoes(ctx, secaoNotifEl, "central");
       secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
@@ -2334,6 +2331,26 @@
     carregarBase(ctx, function () { redesenhar(); });
   }
 
+  HagahComunidade.abrirNotificacoes = function(abrirPerfil){
+    estilos();
+    var antigo=document.getElementById("notificacoes-modal");if(antigo)antigo.remove();
+    var fundo=el("div");fundo.id="notificacoes-modal";fundo.setAttribute("role","dialog");fundo.setAttribute("aria-label","Notificações");
+    fundo.style.cssText="position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.58);display:flex;align-items:flex-start;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 14px 14px";
+    var caixa=el("div");caixa.style.cssText="width:min(560px,100%);max-height:88dvh;overflow:auto";
+    var topo=el("div");topo.style.cssText="display:flex;justify-content:flex-end;margin-bottom:8px";
+    function fechar(){fundo.remove();document.removeEventListener("keydown",tecla);}
+    function tecla(e){if(e.key==="Escape")fechar();}
+    document.addEventListener("keydown",tecla);
+    fundo.addEventListener("click",function(e){if(e.target===fundo)fechar();});
+    topo.appendChild(botao("✕ Fechar","secundario",fechar));caixa.appendChild(topo);
+    var corpo=el("div");caixa.appendChild(corpo);
+    var rodape=el("div","card");rodape.appendChild(el("p","muted","As configurações de notificações ficam no Perfil."));
+    rodape.appendChild(botao("Abrir Perfil","secundario",function(){fechar();if(abrirPerfil)abrirPerfil();}));
+    caixa.appendChild(rodape);fundo.appendChild(caixa);document.body.appendChild(fundo);
+    var gen=++geracao;var ctx=novoContexto(corpo,gen);
+    if(!ctx.logado){var c=el("div","card");c.appendChild(el("h2",null,"🔔 Notificações"));c.appendChild(el("p",null,"Entre no Perfil para ver suas notificações."));corpo.appendChild(c);return;}
+    carregarBase(ctx,function(){secaoNotificacoes(ctx,corpo,"central");});
+  };
   HagahComunidade.renderNotificacoesPerfil = function(raiz){
     if(!raiz)return; estilos(); var gen=++geracao; var ctx=novoContexto(raiz,gen);
     raiz.innerHTML=""; carregarBase(ctx,function(){secaoNotificacoes(ctx,raiz,"perfil");});
