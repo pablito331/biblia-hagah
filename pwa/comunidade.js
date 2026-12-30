@@ -1659,9 +1659,13 @@
       (r[1] || []).forEach(function (c) { seguindo[c.seguido_id] = true; });
       var minhaCidade = ctx.meuPerfil && ctx.meuPerfil.cidade
         ? semAcento(ctx.meuPerfil.cidade) : "";
+      var chaveFechadas = "hagah_recomendacoes_fechadas_" + ctx.sessao.id;
+      var fechadas = {};
+      (lerJSON(chaveFechadas, []) || []).forEach(function (id) { fechadas[id] = true; });
+      function guardarFechadas() { gravarJSON(chaveFechadas, Object.keys(fechadas)); }
       var sugestoes = perfis.filter(function (p) {
         return p.id !== ctx.sessao.id && p.mostrar_nome && p.nome &&
-          permissao(p, "aparecer_sugestoes");
+          permissao(p, "aparecer_sugestoes") && !seguindo[p.id] && !fechadas[p.id];
       }).map(function (p) {
         var mesmaIgreja = Boolean(ctx.minhaIgrejaId && p.igreja_id === ctx.minhaIgrejaId);
         var mesmaCidade = Boolean(minhaCidade && p.cidade &&
@@ -1670,12 +1674,26 @@
       }).filter(function (s) { return s.mesmaIgreja || s.mesmaCidade; })
         .sort(function (a, b) {
           return (a.mesmaIgreja ? 0 : 1) - (b.mesmaIgreja ? 0 : 1);
-        }).slice(0, 20);
-      if (!sugestoes.length) return; // sem sugestão, a seção some
+        }).slice(0, 5);
+      if (!sugestoes.length) return; // sem recomendação, nada de card fixo
       var cartao = el("div", "card");
-      cartao.appendChild(el("h2", null, "Pessoas para caminhar junto"));
+      var cabecalho = el("div", "hc-acoes");
+      cabecalho.style.justifyContent = "space-between";
+      cabecalho.style.alignItems = "center";
+      var titulo = el("h2", null, "Recomendação para caminhar junto");
+      titulo.style.margin = "0";
+      cabecalho.appendChild(titulo);
+      var fecharCartao = botao("✕", "secundario", function () {
+        sugestoes.forEach(function (s) { fechadas[s.perfil.id] = true; });
+        guardarFechadas();
+        cartao.remove();
+      });
+      fecharCartao.setAttribute("aria-label", "Fechar recomendação de pessoas");
+      cabecalho.appendChild(fecharCartao);
+      cartao.appendChild(cabecalho);
       cartao.appendChild(el("p", "muted",
-        "Gente da sua igreja e da sua cidade que já usa o Hagah e liberou aparecer aqui."));
+        "Gente da sua igreja e da sua cidade que já usa o Hagah. " +
+        "Você também encontra pessoas na pesquisa acima."));
       var status = el("p", "muted", "");
       status.setAttribute("role", "status");
       var lista = el("ul", "hc-comentarios");
@@ -1692,30 +1710,35 @@
         var detalhe = detalheExibido(pessoaS);
         if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
         li.appendChild(textos);
-        var btn = botao(seguindo[p.id] ? "Caminhando junto" : "Conectar",
-          seguindo[p.id] ? "secundario" : null, function () {
-            btn.disabled = true;
-            garantirPerfil(ctx).then(function () {
-              if (seguindo[p.id]) {
-                return rest("DELETE", "/rest/v1/conexoes?seguidor_id=eq." +
-                  encodeURIComponent(ctx.sessao.id) + "&seguido_id=eq." +
-                  encodeURIComponent(p.id));
-              }
-              return rest("POST", "/rest/v1/conexoes",
-                { seguidor_id: ctx.sessao.id, seguido_id: p.id });
-            }).then(function (resp) {
-              btn.disabled = false;
-              if (!ctx.vivo()) return;
-              if (!resp.ok && resp.status !== 409) {
-                status.textContent = "Não consegui guardar agora. Tente de novo.";
-                return;
-              }
-              seguindo[p.id] = !seguindo[p.id];
-              btn.textContent = seguindo[p.id] ? "Caminhando junto" : "Conectar";
-              status.textContent = "";
-            });
+        function sairDaRecomendacao() {
+          li.remove();
+          if (!lista.children.length) cartao.remove();
+        }
+        var btn = botao("Conectar", null, function () {
+          btn.disabled = true;
+          garantirPerfil(ctx).then(function () {
+            return rest("POST", "/rest/v1/conexoes",
+              { seguidor_id: ctx.sessao.id, seguido_id: p.id });
+          }).then(function (resp) {
+            btn.disabled = false;
+            if (!ctx.vivo()) return;
+            if (!resp.ok && resp.status !== 409) {
+              status.textContent = "Não consegui guardar agora. Tente de novo.";
+              return;
+            }
+            seguindo[p.id] = true;
+            sairDaRecomendacao();
           });
+        });
         li.appendChild(btn);
+        var fecharPessoa = botao("✕", "secundario", function () {
+          fechadas[p.id] = true;
+          guardarFechadas();
+          sairDaRecomendacao();
+        });
+        fecharPessoa.setAttribute("aria-label",
+          "Não recomendar " + p.nome + " por agora");
+        li.appendChild(fecharPessoa);
         lista.appendChild(li);
       });
       cartao.appendChild(lista);
