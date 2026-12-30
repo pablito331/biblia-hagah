@@ -299,7 +299,7 @@
     var status = el("p", "muted", "");
     status.setAttribute("role", "status");
 
-    var REACOES = [["amem","🙏 Amém"],["gloria","✨ Glória!"],["aleluia","🎶 Aleluia!"],["gloria_a_deus","🙌 Glória a Deus!"],["eita_gloria","🔥 Eita glória!"]];
+    var REACOES = [["amem","🙏 Amém"],["aleluia","🎶 Aleluia!"],["gloria_a_deus","🙌 Glória a Deus!"],["eita_gloria","🔥 Eita glória!"]];
     var rotuloReacao = function (t) { var r = REACOES.find(function(x){return x[0]===t;}); return r ? r[1] : "🙏 Amém"; };
     var acoes = el("div", "hc-acoes");
     var btnCurtir = botao("🙏 Amém", "secundario");
