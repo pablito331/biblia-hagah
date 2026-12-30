@@ -132,15 +132,19 @@
     }
     badge.textContent = badgeTotal > 99 ? "99+" : String(badgeTotal);
     badge.hidden = badgeTotal <= 0;
+    if (badgeTotal > 0) badge.removeAttribute("hidden");
+    btn.appendChild(badge); // sempre por último, acima do sino
     // Estilo inline também: se o CSS vier de cache antigo, o número
     // continua visível no PC e no celular.
     btn.style.position = "relative";
     btn.style.overflow = "visible";
-    badge.style.cssText = badgeTotal <= 0 ? "display:none" :
-      "display:block;position:absolute;top:-6px;right:-8px;z-index:30;" +
+    badge.style.cssText = badgeTotal <= 0 ? "display:none!important" :
+      "display:flex!important;align-items:center;justify-content:center;" +
+      "position:absolute!important;top:-7px;right:-9px;z-index:999!important;" +
       "min-width:20px;height:20px;padding:0 5px;border-radius:999px;" +
-      "background:#c62828;color:#fff;border:2px solid var(--fundo,#171a13);" +
-      "font-size:11px;font-weight:800;line-height:16px;text-align:center;pointer-events:none";
+      "background:#c62828!important;color:#fff!important;border:2px solid #fff;" +
+      "font-size:11px;font-weight:800;line-height:1;text-align:center;pointer-events:none;" +
+      "visibility:visible!important;opacity:1!important";
     var rotulo = badgeTotal <= 0 ? "Notificações"
       : "Notificações, " + badgeTotal + (badgeTotal === 1 ? " não lida" : " não lidas");
     btn.setAttribute("aria-label", rotulo);
@@ -161,8 +165,7 @@
     var busca = ++badgeBusca;
     var pintadoAoComecar = badgePintadoEm;
     return rest("GET", "/rest/v1/notificacoes?select=id&perfil_id=eq." +
-      encodeURIComponent(sessao.id) + "&lida_em=is.null&limit=100", null,
-      { prefer: "count=exact" }).then(function (r) {
+      encodeURIComponent(sessao.id) + "&lida_em=is.null&limit=100").then(function (r) {
         if (busca !== badgeBusca) return badgeTotal || 0;
         var atual = lerJSON("hagah_sessao", null);
         if (!atual || atual.id !== sessao.id) {
@@ -174,8 +177,7 @@
         // O modal pode ter pintado a contagem real enquanto esta busca
         // estava no ar; uma resposta antiga não apaga o número.
         if (badgePintadoEm > pintadoAoComecar) return badgeTotal || 0;
-        var total = Math.max(r.total != null ? r.total : 0,
-          Array.isArray(r.dados) ? r.dados.length : 0);
+        var total = Array.isArray(r.dados) ? r.dados.length : 0;
         pintarBadgeNotificacoes(total);
         return total;
       });
@@ -185,7 +187,7 @@
     if (badgeTimer) return;
     badgeTimer = setInterval(function () {
       if (!document.hidden) atualizarBadgeNotificacoes(true);
-    }, 30000);
+    }, 15000);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) atualizarBadgeNotificacoes(true);
     });
