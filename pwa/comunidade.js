@@ -14,9 +14,7 @@
 // - Igrejas: tela própria fora da Comunidade (lupa no topo / item na
 //   navegação), busca por nome/cidade/denominação/pastor; logado escolhe
 //   a minha igreja e segue outras (vinculos_igreja membro/seguidor).
-// - Enviar devocional: só quem tem papel pastor/equipe/admin ativo na
-//   tabela papeis (respeitando o RLS: pastor envia para a igreja dele;
-//   geral só admin ou equipe com pode_gerenciar). Entra pendente.
+// - Enviar devocional: só dentro da aba Admin (admin.js), nunca aqui.
 // - Sem config/sem dado: "Em breve." seco. Nada é inventado e nada fica
 //   guardado local fingindo que foi publicado.
 (function () {
@@ -1222,297 +1220,6 @@
       });
   }
 
-  // ---------- enviar devocional (pastor/equipe/admin) ----------
-  function destinosDevocional(ctx) {
-    // Respeita o RLS de devocionais: pastor só a igreja dele; geral só
-    // admin ou equipe com pode_gerenciar.
-    var destinos = [];
-    var vistos = {};
-    ctx.papeis.forEach(function (p) {
-      if (p.papel === "pastor" && p.igreja_id && !vistos[p.igreja_id]) {
-        vistos[p.igreja_id] = true;
-        destinos.push({ igrejaId: p.igreja_id,
-          rotulo: nomeIgreja(ctx, p.igreja_id) || "Minha congregação" });
-      }
-    });
-    var podeGeral = ctx.papeis.some(function (p) {
-      return p.papel === "admin" || (p.papel === "equipe" && p.pode_gerenciar);
-    });
-    if (podeGeral) destinos.push({ igrejaId: null, rotulo: "Geral — todas as igrejas" });
-    return destinos;
-  }
-  function youtubeValido(url) {
-    return /^https?:\/\/(www\.)?(youtube\.com\/(watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/.test(url);
-  }
-  function rotuloStatusEnvio(status) {
-    if (status === "aprovado") return "Aprovado";
-    if (status === "recusado") return "Recusado";
-    if (status === "pausado") return "Pausado";
-    return "Aguardando aprovação";
-  }
-
-  function secaoDevocional(ctx, secao) {
-    secao.innerHTML = "";
-    if (!ctx.logado) return;
-    var destinos = destinosDevocional(ctx);
-    if (!destinos.length) return; // sem papel: a área não aparece
-
-    var cartao = el("div", "card");
-    cartao.appendChild(el("h2", null, "Enviar devocional"));
-    cartao.appendChild(el("p", "muted",
-      "Escolha o versículo alvo e escreva o texto. O envio entra pendente e, " +
-      "aprovado, aparece no Início na janela de datas."));
-
-    var form = el("form", "hc-form");
-
-    // Versículo alvo: livro / capítulo / versículo, com o texto BLIVRE.
-    var tres = el("div", "hc-tres");
-    var selLivro = el("select");
-    selLivro.setAttribute("aria-label", "Livro do versículo alvo");
-    ctx.livros.forEach(function (l) {
-      var opcao = el("option", null, l.nome);
-      opcao.value = l.codigo;
-      selLivro.appendChild(opcao);
-    });
-    selLivro.value = ctx.livros.some(function (l) { return l.codigo === "JHN"; })
-      ? "JHN" : (ctx.livros[0] && ctx.livros[0].codigo) || "";
-    var selCapitulo = el("select");
-    selCapitulo.setAttribute("aria-label", "Capítulo do versículo alvo");
-    var selVersiculo = el("select");
-    selVersiculo.setAttribute("aria-label", "Versículo alvo");
-    tres.appendChild(selLivro);
-    tres.appendChild(selCapitulo);
-    tres.appendChild(selVersiculo);
-    form.appendChild(el("strong", null, "Versículo alvo"));
-    form.appendChild(tres);
-    var alvo = el("div", "hc-alvo", "Abrindo o capítulo…");
-    form.appendChild(alvo);
-
-    var capituloAtual = null; // {versos:[...]}
-    function preencherCapitulos() {
-      var livro = ctx.livros.filter(function (l) { return l.codigo === selLivro.value; })[0];
-      var total = livro ? livro.capitulos : 1;
-      selCapitulo.innerHTML = "";
-      for (var i = 1; i <= total; i++) {
-        var opcao = el("option", null, String(i));
-        opcao.value = String(i);
-        selCapitulo.appendChild(opcao);
-      }
-    }
-    function carregarCapitulo() {
-      var codigo = selLivro.value;
-      var capitulo = Number(selCapitulo.value || 1);
-      alvo.textContent = "Abrindo o capítulo…";
-      return fetch("dados/blivre/" + codigo + ".json")
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .catch(function () { return null; })
-        .then(function (dados) {
-          if (!ctx.vivo() || selLivro.value !== codigo ||
-              Number(selCapitulo.value) !== capitulo) return;
-          var versos = dados && dados.capitulos && dados.capitulos[capitulo - 1];
-          capituloAtual = versos ? { versos: versos } : null;
-          selVersiculo.innerHTML = "";
-          (versos || []).forEach(function (_v, i) {
-            var opcao = el("option", null, String(i + 1));
-            opcao.value = String(i + 1);
-            selVersiculo.appendChild(opcao);
-          });
-          mostrarAlvo();
-        });
-    }
-    function mostrarAlvo() {
-      var versiculo = Number(selVersiculo.value || 0);
-      var texto = capituloAtual && capituloAtual.versos[versiculo - 1];
-      if (!texto) { alvo.textContent = "Escolha o versículo alvo."; return; }
-      var livro = ctx.livros.filter(function (l) { return l.codigo === selLivro.value; })[0];
-      alvo.textContent = "“" + texto + "” — " + (livro ? livro.nome : selLivro.value) +
-        " " + selCapitulo.value + ":" + versiculo + " · BLIVRE";
-    }
-    selLivro.addEventListener("change", function () {
-      preencherCapitulos();
-      carregarCapitulo();
-    });
-    selCapitulo.addEventListener("change", carregarCapitulo);
-    selVersiculo.addEventListener("change", mostrarAlvo);
-    preencherCapitulos();
-    selCapitulo.value = selLivro.value === "JHN" ? "3" : "1";
-    // Versículo 16 de João 3 como ponto de partida, igual ao Space.
-    carregarCapitulo().then(function () {
-      if (ctx.vivo() && capituloAtual && selLivro.value === "JHN" &&
-          selCapitulo.value === "3" && capituloAtual.versos.length >= 16) {
-        selVersiculo.value = "16";
-        mostrarAlvo();
-      }
-    });
-
-    function campo(rotulo, elemento) {
-      var label = el("label", null, rotulo);
-      label.appendChild(elemento);
-      return label;
-    }
-    var titulo = el("input");
-    titulo.placeholder = "Ex.: Até aqui o Senhor ajudou";
-    form.appendChild(campo("Título", titulo));
-    var texto = el("textarea");
-    texto.rows = 8;
-    texto.placeholder = "Escreva aqui o devocional sobre o versículo alvo…";
-    form.appendChild(campo("Texto do devocional", texto));
-    var youtube = el("input");
-    youtube.type = "url";
-    youtube.placeholder = "Cole o link do vídeo";
-    form.appendChild(campo("Vídeo do YouTube (opcional)", youtube));
-    var autor = el("input");
-    autor.placeholder = "Nome de quem escreveu";
-    autor.value = (ctx.meuPerfil && ctx.meuPerfil.nome) || "";
-    form.appendChild(campo("Autor", autor));
-
-    // Destino + audiência
-    var selDestino = el("select");
-    selDestino.setAttribute("aria-label", "Para quem vai o devocional");
-    destinos.forEach(function (d, i) {
-      var opcao = el("option", null, d.rotulo);
-      opcao.value = String(i);
-      selDestino.appendChild(opcao);
-    });
-    if (destinos.length > 1) form.appendChild(campo("Para quem", selDestino));
-    else form.appendChild(el("p", "muted", "Para quem: " + destinos[0].rotulo));
-
-    var selAudiencia = el("select");
-    selAudiencia.setAttribute("aria-label", "Audiência do devocional");
-    [["membros", "Só membros da igreja"],
-     ["membros_seguidores", "Membros e quem segue a igreja"],
-     ["todos", "Todos"]].forEach(function (par) {
-      var opcao = el("option", null, par[1]);
-      opcao.value = par[0];
-      selAudiencia.appendChild(opcao);
-    });
-    selAudiencia.value = "membros_seguidores";
-    var linhaAudiencia = campo("Quem recebe", selAudiencia);
-    form.appendChild(linhaAudiencia);
-    function ajustarAudiencia() {
-      var destino = destinos[Number(selDestino.value || 0)];
-      linhaAudiencia.hidden = !destino.igrejaId; // geral já é para todas
-    }
-    selDestino.addEventListener("change", ajustarAudiencia);
-    ajustarAudiencia();
-
-    var dois = el("div", "hc-dois");
-    var de = el("input");
-    de.type = "date";
-    de.value = hojeISO();
-    var ate = el("input");
-    ate.type = "date";
-    ate.value = hojeISO();
-    dois.appendChild(campo("Aparece de", de));
-    dois.appendChild(campo("Até", ate));
-    form.appendChild(dois);
-
-    var status = el("p", "muted", "");
-    status.setAttribute("role", "status");
-    var btnEnviar = el("button", null, "Enviar para aprovação");
-    btnEnviar.type = "submit";
-    form.appendChild(btnEnviar);
-    form.appendChild(status);
-    cartao.appendChild(form);
-
-    var meusEnvios = el("div");
-    cartao.appendChild(meusEnvios);
-    function desenharEnvios() {
-      getLista("/rest/v1/devocionais?select=id,titulo,status,igreja_id,audiencia," +
-        "livro,capitulo,versiculo,valido_de,valido_ate&autor_id=eq." +
-        encodeURIComponent(ctx.sessao.id) + "&order=criado_em.desc&limit=20")
-        .then(function (envios) {
-          if (!ctx.vivo()) return;
-          meusEnvios.innerHTML = "";
-          if (!envios || !envios.length) return;
-          meusEnvios.appendChild(el("h3", null, "Meus envios"));
-          envios.forEach(function (envio) {
-            var linha = el("div", "hc-igreja");
-            var textos = el("span", "hc-nome");
-            textos.appendChild(el("strong", null, envio.titulo || ""));
-            var livro = ctx.livros.filter(function (l) {
-              return l.codigo === envio.livro;
-            })[0];
-            var meta = [
-              rotuloStatusEnvio(envio.status),
-              envio.igreja_id ? nomeIgreja(ctx, envio.igreja_id) : "Geral",
-              (livro ? livro.nome : envio.livro) + " " + envio.capitulo + ":" + envio.versiculo,
-              dataCurta(envio.valido_de) + " a " + dataCurta(envio.valido_ate)
-            ].filter(Boolean).join(" · ");
-            textos.appendChild(el("div", "muted", meta));
-            linha.appendChild(textos);
-            var apagar = botao("Apagar", "secundario", function () {
-              rest("DELETE", "/rest/v1/devocionais?id=eq." + encodeURIComponent(envio.id))
-                .then(function (r) {
-                  if (!ctx.vivo()) return;
-                  if (!r.ok) { status.textContent = "Não consegui apagar agora."; return; }
-                  desenharEnvios();
-                });
-            });
-            apagar.setAttribute("aria-label", "Apagar meu envio: " + (envio.titulo || ""));
-            linha.appendChild(apagar);
-            meusEnvios.appendChild(linha);
-          });
-        });
-    }
-    desenharEnvios();
-
-    form.addEventListener("submit", function (evento) {
-      if (evento && evento.preventDefault) evento.preventDefault();
-      var destino = destinos[Number(selDestino.value || 0)];
-      var versiculo = Number(selVersiculo.value || 0);
-      var erro = null;
-      if (!capituloAtual || !capituloAtual.versos[versiculo - 1]) {
-        erro = "Escolha o versículo alvo e confira se o texto dele apareceu.";
-      } else if (!titulo.value.trim()) erro = "Dê um título ao devocional.";
-      else if (!texto.value.trim()) erro = "Escreva o texto do devocional.";
-      else if (!autor.value.trim()) erro = "Informe o nome de quem escreveu.";
-      else if (!de.value || !ate.value) erro = "Escolha a janela de datas (de/até).";
-      else if (ate.value < de.value) {
-        erro = "A data final precisa ser igual ou depois da data inicial.";
-      } else if (youtube.value.trim() && !youtubeValido(youtube.value.trim())) {
-        erro = "Confira o link do YouTube: ele precisa ser de um vídeo do YouTube.";
-      }
-      if (erro) { status.textContent = erro; return; }
-      btnEnviar.disabled = true;
-      garantirPerfil(ctx).then(function () {
-        return rest("POST", "/rest/v1/devocionais", {
-          autor_id: ctx.sessao.id,
-          autor_nome: autor.value.trim(),
-          igreja_id: destino.igrejaId,
-          audiencia: destino.igrejaId ? selAudiencia.value : "geral",
-          titulo: titulo.value.trim(),
-          texto: texto.value.trim(),
-          video_youtube: youtube.value.trim() || null,
-          livro: selLivro.value,
-          capitulo: Number(selCapitulo.value),
-          versiculo: versiculo,
-          valido_de: de.value,
-          valido_ate: ate.value,
-          status: "pendente"
-        });
-      }).then(function (r) {
-        btnEnviar.disabled = false;
-        if (!ctx.vivo()) return;
-        if (!r.ok) {
-          status.textContent = r.status === 401
-            ? "Entre de novo no Perfil para enviar."
-            : "Não consegui enviar. Tente de novo.";
-          return;
-        }
-        titulo.value = "";
-        texto.value = "";
-        youtube.value = "";
-        status.textContent = "Devocional enviado. Ele fica aguardando aprovação e, " +
-          "aprovado, aparece no Início na janela de datas.";
-        desenharEnvios();
-      });
-    });
-
-    secao.appendChild(cartao);
-  }
-
-  // ---------- moderação (admin geral / pastor da própria igreja) ----------
   function secaoModeracao(ctx, secao) {
     var moderador = ctx.papeis.some(function (p) {
       return p.papel === "admin" || p.papel === "pastor";
@@ -2251,7 +1958,8 @@
     var cartao = el("div","card"); secao.appendChild(cartao);
     cartao.appendChild(el("h2",null,"🔔 Notificações"));
     cartao.appendChild(el("p","muted","Só o que você ativar. Nada vem ligado por padrão."));
-    var itens=[["comentarios_reagi","Comentaram no versículo em que reagi"],
+    var itens=[["graca","Reagiram ou comentaram na minha Graça de hoje"],
+      ["comentarios_reagi","Comentaram no versículo em que reagi"],
       ["reacoes_meu_comentario","Reagiram ao meu comentário"],
       ["pastores","Postagens dos pastores da minha igreja e das que acompanho"],
       ["avisos_devocionais","Avisos e devocionais novos"]];
@@ -2282,50 +1990,41 @@
     }
     function carregar(){
       lista.innerHTML="";
-      var ativas=itens.some(function(par){return prefs[par[0]];});
-      if(!ativas){lista.appendChild(el("p","muted","Nenhuma notificação ativada."));return;}
       lista.appendChild(el("p","muted","Carregando…"));
       var meu=encodeURIComponent(ctx.sessao.id);
-      Promise.all([
-        getLista("/rest/v1/curtidas_dia?select=data&perfil_id=eq."+meu+"&limit=60"),
-        getLista("/rest/v1/comentarios_dia?select=id&perfil_id=eq."+meu+"&limit=100"),
-        getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+meu)
-      ]).then(function(r){
-        var datas=(r[0]||[]).map(function(x){return x.data;});
-        var meusComentarios=(r[1]||[]).map(function(x){return x.id;});
-        var igrejas=(r[2]||[]).map(function(x){return x.igreja_id;});
-        var pedidos=[];
-        pedidos.push(prefs.comentarios_reagi&&datas.length
-          ? getLista("/rest/v1/comentarios_dia?select=id,texto,data,criado_em,perfil_id&status_moderacao=eq.publicado&perfil_id=neq."+meu+"&data=in.("+datas.join(",")+")&order=criado_em.desc&limit=20")
-          : Promise.resolve([]));
-        pedidos.push(prefs.reacoes_meu_comentario&&meusComentarios.length
-          ? getLista("/rest/v1/curtidas_comentarios?select=comentario_id,tipo,criado_em,perfil_id&perfil_id=neq."+meu+"&comentario_id=in.("+meusComentarios.join(",")+")&order=criado_em.desc&limit=20")
-          : Promise.resolve([]));
-        pedidos.push((prefs.pastores||prefs.avisos_devocionais)&&igrejas.length
-          ? getLista("/rest/v1/avisos?select=id,titulo,texto,igreja_id,criado_em&pausado=eq.false&igreja_id=in.("+igrejas.join(",")+")&order=criado_em.desc&limit=20")
-          : Promise.resolve([]));
-        pedidos.push((prefs.pastores||prefs.avisos_devocionais)&&igrejas.length
-          ? getLista("/rest/v1/devocionais?select=id,titulo,autor_nome,igreja_id,criado_em&status=eq.aprovado&igreja_id=in.("+igrejas.join(",")+")&order=criado_em.desc&limit=20")
-          : Promise.resolve([]));
-        return Promise.all(pedidos);
-      }).then(function(r){
+      getLista("/rest/v1/notificacoes_preferencias?select=*&perfil_id=eq."+meu)
+      .then(function(rows){
+        if(rows&&rows[0]){Object.assign(prefs,rows[0]);gravarJSON("hagah_notif_prefs",prefs);
+          cartao.querySelectorAll("input[type=checkbox]").forEach(function(cb,i){cb.checked=Boolean(prefs[itens[i][0]]);});}
+        return getLista("/rest/v1/notificacoes?select=id,tipo,titulo,texto,url,lida_em,criado_em&perfil_id=eq."+meu+"&order=criado_em.desc&limit=50");
+      }).then(function(notas){
         if(!ctx.vivo())return;lista.innerHTML="";
-        var notas=[];
-        (r[0]||[]).forEach(function(c){notas.push({quando:c.criado_em,texto:"💬 Novo comentário no versículo em que você reagiu: “"+String(c.texto||"").slice(0,120)+"”"});});
-        (r[1]||[]).forEach(function(c){notas.push({quando:c.criado_em,texto:"🙏 Reagiram ao seu comentário."});});
-        (r[2]||[]).forEach(function(a){notas.push({quando:a.criado_em,texto:"📣 Aviso: "+(a.titulo||a.texto||"")});});
-        (r[3]||[]).forEach(function(d){notas.push({quando:d.criado_em,texto:"📖 Devocional novo: "+(d.titulo||"")+(d.autor_nome?" · "+d.autor_nome:"")});});
-        notas.sort(function(a,b){return String(b.quando).localeCompare(String(a.quando));});
+        notas=notas||[];
+        var naoLidas=notas.filter(function(n){return !n.lida_em;});
+        if(naoLidas.length){
+          var btnLidas=botao("Marcar todas como lidas ("+naoLidas.length+")","secundario",function(){
+            rest("PATCH","/rest/v1/notificacoes?perfil_id=eq."+meu+"&lida_em=is.null",
+              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(carregar);
+          });
+          lista.appendChild(btnLidas);
+        }
         if(!notas.length){lista.appendChild(el("p","muted","Nada novo por aqui."));return;}
-        notas.slice(0,30).forEach(function(n){
-          var linha=el("div","hc-igreja");linha.appendChild(el("span","hc-nome",n.texto));
-          linha.appendChild(el("span","muted",n.quando?new Date(n.quando).toLocaleString("pt-BR"):""));lista.appendChild(linha);
+        notas.forEach(function(n){
+          var linha=el("div","hc-igreja");
+          linha.appendChild(el("span","hc-nome",(n.lida_em?"":"🔵 ")+n.texto));
+          linha.appendChild(el("span","muted",n.criado_em?new Date(n.criado_em).toLocaleString("pt-BR"):""));
+          if(!n.lida_em)linha.appendChild(botao("Lida","secundario",function(){
+            rest("PATCH","/rest/v1/notificacoes?id=eq."+encodeURIComponent(n.id),
+              {lida_em:new Date().toISOString()},{prefer:"return=minimal"}).then(carregar);
+          }));
+          lista.appendChild(linha);
         });
-        var vistas=lerJSON("hagah_notif_vistas",0);
-        if(prefs.push&&notas.length>vistas&&"Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker&&navigator.serviceWorker.ready)
-          navigator.serviceWorker.ready.then(function(reg){reg.showNotification("Bíblia Hagah",{body:notas[0].texto,icon:"icons/icon-192.png"});});
-        gravarJSON("hagah_notif_vistas",notas.length);
-      }).catch(function(){if(ctx.vivo())lista.innerHTML="";});
+        var vistas=lerJSON("hagah_notif_vistas","");
+        var maisNova=naoLidas.length?naoLidas[0].id:"";
+        if(prefs.push&&maisNova&&maisNova!==vistas&&"Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker&&navigator.serviceWorker.ready)
+          navigator.serviceWorker.ready.then(function(reg){reg.showNotification("Bíblia Hagah",{body:naoLidas[0].texto,icon:"icons/icon-192.png",data:{url:naoLidas[0].url||"./#comunidade"}});});
+        if(maisNova)gravarJSON("hagah_notif_vistas",maisNova);
+      }).catch(function(){if(ctx.vivo()){lista.innerHTML="";lista.appendChild(el("p","muted","Não consegui carregar as notificações agora."));}});
     }
     carregar();
   }
@@ -2342,19 +2041,16 @@
     var secaoVersiculo = el("div");
     var secaoAvisosEl = el("div");
     var secaoSugestoesEl = el("div");
-    var secaoDevocionalEl = el("div");
     var secaoModeracaoEl = el("div");
     raiz.appendChild(secaoMomentosEl);
     raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
     raiz.appendChild(secaoSugestoesEl);
-    raiz.appendChild(secaoDevocionalEl);
     raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
       secaoMomentos(ctx, secaoMomentosEl);
       secaoBusca(ctx, secaoBuscaEl);
-      secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
       secaoAvisos(ctx, secaoAvisosEl);
       secaoSugestoes(ctx, secaoSugestoesEl);
