@@ -201,11 +201,22 @@
 
   window.HagahCompartilhar = {
     generico: compartilhar,
-    versiculo: (texto, referencia, anotacao, tituloCartao) => comCartao(
-      (tituloCartao || "Versículo do dia") + " — Bíblia Hagah",
-      `${texto} — ${referencia}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
-      { titulo: tituloCartao || "Versículo do dia", versiculo: texto, referencia,
-        devocional: anotacao ? "Minha anotação: " + anotacao : "" }),
+    versiculo: (texto, referencia, anotacao, tituloCartao, imagemUrl) => compartilhar({
+      titulo: (tituloCartao || "Versículo do dia") + " — Bíblia Hagah",
+      texto: `${texto} — ${referencia}${imagemUrl ? "\nImagem: YouVersion" : ""}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,
+      gerarImagem: async (formato) => {
+        // Baixa/compartilha a própria imagem exibida (cache do navegador);
+        // se a origem bloquear, cai no cartão nosso.
+        if (imagemUrl && !anotacao) {
+          try {
+            const r = await fetch(imagemUrl, { cache: "force-cache" });
+            if (r.ok) { const b = await r.blob(); if (b && b.size) return b; }
+          } catch {}
+        }
+        return cartao({ titulo: tituloCartao || "Versículo do dia", versiculo: texto, referencia,
+          devocional: anotacao ? "Minha anotação: " + anotacao : "" }, formato);
+      },
+    }),
     devocional: ({ titulo, texto, autor, selo, referencia }) => comCartao(
       (titulo || "Devocional") + " — Bíblia Hagah",
       `${titulo ? titulo + "\n" : ""}${texto}\n— ${autor || ""}${selo ? "\n" + selo : ""}`,

@@ -756,7 +756,7 @@
 
     btnCompartilhar.addEventListener("click", function () {
       if (window.HagahCompartilhar && HagahCompartilhar.versiculo) {
-        HagahCompartilhar.versiculo(v.texto, ref || "");
+        HagahCompartilhar.versiculo(v.texto, ref || "", "", "Versículo do dia", v.imagem || "");
         return;
       }
       var texto = ref ? "“" + v.texto + "”\n" + ref : v.texto;
