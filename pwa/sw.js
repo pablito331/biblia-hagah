@@ -6,7 +6,7 @@
 // - Módulos baixados (.db.gz: traduções/estudos/devocionais): cache-first permanente
 //   até a versão mudar no catálogo (o app confere o SHA-256 antes de usar).
 // - Base embutida (BLIVRE+ONBV, quando empacotada em base/): pré-cache na instalação.
-const VERSAO = "hagah-pwa-v32";
+const VERSAO = "hagah-pwa-v33";
 const SHELL = `${VERSAO}-shell`;
 const DINAMICO = `${VERSAO}-dinamico`;
 const MODULOS = `${VERSAO}-modulos`;
@@ -99,4 +99,20 @@ self.addEventListener("fetch", (e) => {
     }).catch(() => guardado || cache.match("./index.html"));
     return ehShell ? rede : (guardado || rede);
   })());
+});
+
+self.addEventListener("push", (e) => {
+  let dados = {}; try { dados = e.data ? e.data.json() : {}; } catch {}
+  e.waitUntil(self.registration.showNotification(dados.titulo || "Bíblia Hagah", {
+    body: dados.texto || "Você tem uma novidade na Comunidade.",
+    icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    data: { url: dados.url || "./#comunidade" }
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then((janelas)=>{
+    for (const j of janelas) if ("focus" in j) return j.focus();
+    return clients.openWindow((e.notification.data && e.notification.data.url) || "./");
+  }));
 });

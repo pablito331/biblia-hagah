@@ -1673,7 +1673,7 @@
         }).slice(0, 20);
       if (!sugestoes.length) return; // sem sugestão, a seção some
       var cartao = el("div", "card");
-      cartao.appendChild(el("h2", null, "Pessoas para seguir"));
+      cartao.appendChild(el("h2", null, "Pessoas para caminhar junto"));
       cartao.appendChild(el("p", "muted",
         "Gente da sua igreja e da sua cidade que já usa o Hagah e liberou aparecer aqui."));
       var status = el("p", "muted", "");
@@ -1692,7 +1692,7 @@
         var detalhe = detalheExibido(pessoaS);
         if (detalhe) textos.appendChild(el("div", "hc-detalhe", detalhe));
         li.appendChild(textos);
-        var btn = botao(seguindo[p.id] ? "Seguindo" : "Seguir",
+        var btn = botao(seguindo[p.id] ? "Caminhando junto" : "Conectar",
           seguindo[p.id] ? "secundario" : null, function () {
             btn.disabled = true;
             garantirPerfil(ctx).then(function () {
@@ -1711,7 +1711,7 @@
                 return;
               }
               seguindo[p.id] = !seguindo[p.id];
-              btn.textContent = seguindo[p.id] ? "Seguindo" : "Seguir";
+              btn.textContent = seguindo[p.id] ? "Caminhando junto" : "Conectar";
               status.textContent = "";
             });
           });
@@ -1772,11 +1772,17 @@
         (r[1] || []).forEach(function (c) { seguindoCache[c.seguido_id] = true; });
       });
     }
+    document.addEventListener("hagah-abrir-pessoa", function (e) {
+      carregarPessoas().then(function () {
+        var p = (perfisCache || []).filter(function(x){return x.id===e.detail;})[0];
+        if (p && ctx.vivo()) { perfilPublico(p); cartao.scrollIntoView({behavior:"smooth"}); }
+      });
+    });
     function botaoSeguirPessoa(p) {
-      var btn = botao(seguindoCache[p.id] ? "Seguindo" : "Seguir",
+      var btn = botao(seguindoCache[p.id] ? "Caminhando junto" : "Conectar",
         seguindoCache[p.id] ? "secundario" : null, function () {
           if (!ctx.logado) {
-            status.textContent = "Entre no Perfil para seguir pessoas.";
+            status.textContent = "Entre no Perfil para conectar e caminhar junto.";
             return;
           }
           btn.disabled = true;
@@ -1796,7 +1802,7 @@
               return;
             }
             seguindoCache[p.id] = !seguindoCache[p.id];
-            btn.textContent = seguindoCache[p.id] ? "Seguindo" : "Seguir";
+            btn.textContent = seguindoCache[p.id] ? "Caminhando junto" : "Conectar";
             status.textContent = "";
           });
         });
@@ -1819,6 +1825,16 @@
       cabeca.appendChild(textos);
       cabeca.appendChild(botaoSeguirPessoa(p));
       resultados.appendChild(cabeca);
+      var contagens = el("p", "muted", "Caminhar junto: carregando…");
+      resultados.appendChild(contagens);
+      getLista("/rest/v1/conexoes_contagens?select=caminham_com_ela,caminha_com_quantos&perfil_id=eq." + encodeURIComponent(p.id))
+        .then(function (r) {
+          if (!ctx.vivo()) return;
+          var c = r && r[0];
+          contagens.textContent = c
+            ? c.caminham_com_ela + " caminham com ela · caminha com " + c.caminha_com_quantos
+            : "Caminhar junto";
+        });
       if (pessoaP.igreja && ctx.igrejaPorId[p.igreja_id]) {
         resultados.appendChild(botao("⛪ " + pessoaP.igreja, "secundario", function () {
           paginaIgreja(ctx, resultados, ctx.igrejaPorId[p.igreja_id], desenhar);
@@ -1903,6 +1919,92 @@
     });
   }
 
+
+  function secaoNotificacoes(ctx, secao) {
+    if (!ctx.logado) return;
+    var prefs = lerJSON("hagah_notif_prefs", {});
+    var cartao = el("div","card"); secao.appendChild(cartao);
+    cartao.appendChild(el("h2",null,"🔔 Notificações"));
+    cartao.appendChild(el("p","muted","Só o que você ativar. Nada vem ligado por padrão."));
+    var itens=[["comentarios_reagi","Comentaram no versículo em que reagi"],
+      ["reacoes_meu_comentario","Reagiram ao meu comentário"],
+      ["pastores","Postagens dos pastores da minha igreja e das que acompanho"],
+      ["avisos_devocionais","Avisos e devocionais novos"]];
+    itens.forEach(function(par){
+      var lab=el("label","hc-check");var cb=el("input");cb.type="checkbox";cb.checked=Boolean(prefs[par[0]]);
+      cb.onchange=function(){prefs[par[0]]=cb.checked;gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();carregar();};
+      lab.appendChild(cb);lab.appendChild(document.createTextNode(" "+par[1]));cartao.appendChild(lab);
+    });
+    var status=el("p","muted","");status.setAttribute("role","status");
+    var btnPush=botao("Ativar avisos neste aparelho","secundario",function(){ativarPush();});
+    cartao.appendChild(btnPush);cartao.appendChild(status);
+    var lista=el("div");cartao.appendChild(lista);
+    function salvarPrefs(){
+      rest("POST","/rest/v1/notificacoes_preferencias?on_conflict=perfil_id",
+        Object.assign({perfil_id:ctx.sessao.id,push:Boolean(prefs.push)},prefs),
+        {prefer:"resolution=merge-duplicates,return=minimal"});
+    }
+    function ativarPush(){
+      if(window.HagahAndroid&&HagahAndroid.pedirNotificacoes){HagahAndroid.pedirNotificacoes();prefs.push=true;gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();status.textContent="Avisos pedidos no aplicativo.";return;}
+      if(!("Notification" in window)){status.textContent="Este aparelho não oferece avisos do navegador.";return;}
+      Notification.requestPermission().then(function(permissao){
+        prefs.push=permissao==="granted";gravarJSON("hagah_notif_prefs",prefs);salvarPrefs();
+        status.textContent=prefs.push?"Avisos ativados neste aparelho.":"Avisos não ativados.";
+        if(prefs.push&&navigator.serviceWorker&&navigator.serviceWorker.ready)
+          navigator.serviceWorker.ready.then(function(reg){reg.showNotification("Bíblia Hagah",{body:"Avisos ativados. Você escolhe o que recebe.",icon:"icons/icon-192.png"});});
+        carregar();
+      });
+    }
+    function carregar(){
+      lista.innerHTML="";
+      var ativas=itens.some(function(par){return prefs[par[0]];});
+      if(!ativas){lista.appendChild(el("p","muted","Nenhuma notificação ativada."));return;}
+      lista.appendChild(el("p","muted","Carregando…"));
+      var meu=encodeURIComponent(ctx.sessao.id);
+      Promise.all([
+        getLista("/rest/v1/curtidas_dia?select=data&perfil_id=eq."+meu+"&limit=60"),
+        getLista("/rest/v1/comentarios_dia?select=id&perfil_id=eq."+meu+"&limit=100"),
+        getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+meu)
+      ]).then(function(r){
+        var datas=(r[0]||[]).map(function(x){return x.data;});
+        var meusComentarios=(r[1]||[]).map(function(x){return x.id;});
+        var igrejas=(r[2]||[]).map(function(x){return x.igreja_id;});
+        var pedidos=[];
+        pedidos.push(prefs.comentarios_reagi&&datas.length
+          ? getLista("/rest/v1/comentarios_dia?select=id,texto,data,criado_em,perfil_id&status_moderacao=eq.publicado&perfil_id=neq."+meu+"&data=in.("+datas.join(",")+")&order=criado_em.desc&limit=20")
+          : Promise.resolve([]));
+        pedidos.push(prefs.reacoes_meu_comentario&&meusComentarios.length
+          ? getLista("/rest/v1/curtidas_comentarios?select=comentario_id,tipo,criado_em,perfil_id&perfil_id=neq."+meu+"&comentario_id=in.("+meusComentarios.join(",")+")&order=criado_em.desc&limit=20")
+          : Promise.resolve([]));
+        pedidos.push((prefs.pastores||prefs.avisos_devocionais)&&igrejas.length
+          ? getLista("/rest/v1/avisos?select=id,titulo,texto,igreja_id,criado_em&pausado=eq.false&igreja_id=in.("+igrejas.join(",")+")&order=criado_em.desc&limit=20")
+          : Promise.resolve([]));
+        pedidos.push((prefs.pastores||prefs.avisos_devocionais)&&igrejas.length
+          ? getLista("/rest/v1/devocionais?select=id,titulo,autor_nome,igreja_id,criado_em&status=eq.aprovado&igreja_id=in.("+igrejas.join(",")+")&order=criado_em.desc&limit=20")
+          : Promise.resolve([]));
+        return Promise.all(pedidos);
+      }).then(function(r){
+        if(!ctx.vivo())return;lista.innerHTML="";
+        var notas=[];
+        (r[0]||[]).forEach(function(c){notas.push({quando:c.criado_em,texto:"💬 Novo comentário no versículo em que você reagiu: “"+String(c.texto||"").slice(0,120)+"”"});});
+        (r[1]||[]).forEach(function(c){notas.push({quando:c.criado_em,texto:"🙏 Reagiram ao seu comentário."});});
+        (r[2]||[]).forEach(function(a){notas.push({quando:a.criado_em,texto:"📣 Aviso: "+(a.titulo||a.texto||"")});});
+        (r[3]||[]).forEach(function(d){notas.push({quando:d.criado_em,texto:"📖 Devocional novo: "+(d.titulo||"")+(d.autor_nome?" · "+d.autor_nome:"")});});
+        notas.sort(function(a,b){return String(b.quando).localeCompare(String(a.quando));});
+        if(!notas.length){lista.appendChild(el("p","muted","Nada novo por aqui."));return;}
+        notas.slice(0,30).forEach(function(n){
+          var linha=el("div","hc-igreja");linha.appendChild(el("span","hc-nome",n.texto));
+          linha.appendChild(el("span","muted",n.quando?new Date(n.quando).toLocaleString("pt-BR"):""));lista.appendChild(linha);
+        });
+        var vistas=lerJSON("hagah_notif_vistas",0);
+        if(prefs.push&&notas.length>vistas&&"Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker&&navigator.serviceWorker.ready)
+          navigator.serviceWorker.ready.then(function(reg){reg.showNotification("Bíblia Hagah",{body:notas[0].texto,icon:"icons/icon-192.png"});});
+        gravarJSON("hagah_notif_vistas",notas.length);
+      }).catch(function(){if(ctx.vivo())lista.innerHTML="";});
+    }
+    carregar();
+  }
+
   // Comunidade: versículo do dia e interação (igrejas moram na lupa).
   function HagahComunidade(raiz) {
     if (!raiz) return;
@@ -1910,12 +2012,14 @@
     var gen = ++geracao;
     var ctx = novoContexto(raiz, gen);
     raiz.innerHTML = "";
+    var secaoNotifEl = el("div");
     var secaoBuscaEl = el("div");
     var secaoVersiculo = el("div");
     var secaoAvisosEl = el("div");
     var secaoSugestoesEl = el("div");
     var secaoDevocionalEl = el("div");
     var secaoModeracaoEl = el("div");
+    raiz.appendChild(secaoNotifEl);
     raiz.appendChild(secaoBuscaEl);
     raiz.appendChild(secaoVersiculo);
     raiz.appendChild(secaoAvisosEl);
@@ -1923,6 +2027,7 @@
     raiz.appendChild(secaoDevocionalEl);
     raiz.appendChild(secaoModeracaoEl);
     carregarBase(ctx, function () {
+      secaoNotificacoes(ctx, secaoNotifEl);
       secaoBusca(ctx, secaoBuscaEl);
       secaoDevocional(ctx, secaoDevocionalEl);
       cartaoVersiculo(ctx, secaoVersiculo);
