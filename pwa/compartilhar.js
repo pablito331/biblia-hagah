@@ -200,6 +200,7 @@
   }
 
   window.HagahCompartilhar = {
+    generico: compartilhar,
     versiculo: (texto, referencia, anotacao, tituloCartao) => comCartao(
       (tituloCartao || "Versículo do dia") + " — Bíblia Hagah",
       `${texto} — ${referencia}${anotacao ? "\n\nMinha anotação: " + anotacao : ""}`,

@@ -259,7 +259,7 @@ async function renderInicio(periodoManual) {
     ${cont ? `<div class="card"><h2>Continuar de onde parou</h2>
       <button id="continuar">${esc(nomeLivro(cont.livro))} ${cont.capitulo} · ${esc(cont.traducao.toUpperCase())}</button></div>` : ""}
     <div class="card"><h2>🏅 Medalhas · ${ganhas} de ${marcos.length}</h2><p>${medalhas}</p></div>
-    <div id="devocional"></div><div id="luz-diaria"></div><div id="avisos-inicio"></div>
+    <div id="devocional"></div><div id="luz-diaria"></div><div id="avisos-inicio"></div><div id="meus-itens"></div>
     <div class="card"><details><summary><strong>Arquivo de devocionais</strong></summary>
       <div class="linha"><input type="date" id="arq-data" style="width:auto">
       <button class="secundario" id="arq-buscar">Abrir</button></div>
@@ -358,6 +358,23 @@ async function renderInicio(periodoManual) {
       e.target.textContent = t.hidden ? `Versículos encadeados (${luz.referencias.length})` : "Fechar";
     };
   }
+  // Favoritos, marcações e anotações (guardados neste aparelho)
+  (() => {
+    const marc = guarda.get("marcacoes", {}), notas = guarda.get("notas", {});
+    const chaves = [...new Set([...Object.keys(marc), ...Object.keys(notas)])]
+      .filter((k) => (marc[k] && (marc[k].favorito || marc[k].cor)) || notas[k]);
+    const caixa = $("#meus-itens"); if (!caixa || !chaves.length) return;
+    caixa.innerHTML = `<div class="card"><h2>⭐ Favoritos e anotações</h2>` +
+      chaves.slice(0, 30).map((k) => {
+        const [cod, cap, ver] = k.split(".");
+        return `<div class="resultado" data-k="${k}"><strong>${marc[k] && marc[k].favorito ? "★ " : ""}${esc(nomeLivro(cod))} ${cap}:${ver}</strong>` +
+          (notas[k] ? `<br><span class="muted">📝 ${esc(notas[k])}</span>` : "") + `</div>`;
+      }).join("") + `</div>`;
+    caixa.querySelectorAll(".resultado").forEach((r) => r.onclick = () => {
+      const [cod, cap, ver] = r.dataset.k.split(".");
+      abrirVersiculo(cod, Number(cap), Number(ver), "blivre");
+    });
+  })();
   // Avisos do Supabase (não trava o resto)
   if (window.HagahSupabase && HagahSupabase.ativo) {
     const avisos = await HagahSupabase.avisos().catch(() => null);
@@ -424,7 +441,11 @@ async function renderBiblia() {
     <div class="card"><div class="linha"><input id="busca" type="search" placeholder="Buscar na Bíblia (sem acento serve)" style="flex:1">
       <button id="btn-busca">Buscar</button>
       <button class="secundario" id="limpar-busca" hidden>Limpar ✕</button></div><div id="resultados"></div></div>
-    <div class="card"><h2>${esc(livro.nome)} ${leitura.capitulo}</h2>
+    <div class="card"><div class="linha"><h2 style="flex:1">${esc(livro.nome)} ${leitura.capitulo}</h2>
+      <button class="secundario" id="ouvir">🔊 Ouvir</button>
+      <button class="secundario" id="ouvir-pausa" hidden>Pausar</button>
+      <select id="ouvir-vel" aria-label="Velocidade"><option value="0.8">0,8×</option>
+      <option value="1" selected>1×</option><option value="1.25">1,25×</option></select></div>
       ${versosComp ? `<div class="comparar"><div><p class="muted">${leitura.traducao.toUpperCase()}</p>
         <p class="leitura">${htmlVersos(versos, leitura.traducao)}</p></div>
         <div><p class="muted">${leitura.comparar.toUpperCase()}</p>
@@ -473,6 +494,27 @@ async function renderBiblia() {
   $("#busca").onkeydown = (e) => {
     if (e.key === "Enter") buscar();
     if (e.key === "Escape") limparBusca();
+  };
+  // Áudio: voz do aparelho lendo o capítulo (tradução livre).
+  const btnOuvir = $("#ouvir"), btnPausa = $("#ouvir-pausa");
+  if (btnOuvir) btnOuvir.onclick = () => {
+    if (!("speechSynthesis" in window)) { btnOuvir.textContent = "Sem voz neste aparelho"; return; }
+    if (speechSynthesis.speaking && !speechSynthesis.paused) {
+      speechSynthesis.cancel(); btnOuvir.textContent = "🔊 Ouvir"; btnPausa.hidden = true; return;
+    }
+    speechSynthesis.cancel();
+    const fala = new SpeechSynthesisUtterance(
+      `${livro.nome}, capítulo ${leitura.capitulo}. ` + versos.join(" "));
+    fala.lang = "pt-BR"; fala.rate = Number($("#ouvir-vel").value || 1);
+    const voz = speechSynthesis.getVoices().find((v) => /^pt/i.test(v.lang));
+    if (voz) fala.voice = voz;
+    fala.onend = () => { btnOuvir.textContent = "🔊 Ouvir"; btnPausa.hidden = true; };
+    speechSynthesis.speak(fala);
+    btnOuvir.textContent = "⏹ Parar"; btnPausa.hidden = false; btnPausa.textContent = "Pausar";
+  };
+  if (btnPausa) btnPausa.onclick = () => {
+    if (speechSynthesis.paused) { speechSynthesis.resume(); btnPausa.textContent = "Pausar"; }
+    else { speechSynthesis.pause(); btnPausa.textContent = "Continuar"; }
   };
   rolarVersiculo();
 }
@@ -541,6 +583,7 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
       <button class="chip" id="f-copiar">Copiar</button>
       <button class="chip" id="f-compartilhar">Compartilhar</button>
       <button class="chip" id="f-original">Ver no Original</button>
+      <button class="chip" id="f-imagem">🎨 Criar imagem</button>
     </div>
     <div id="f-nota" hidden><textarea id="f-nota-texto" rows="3" placeholder="Sua anotação (privada)">${esc(notas[chave] || "")}</textarea>
       <div class="linha"><button id="f-nota-salvar">Salvar anotação</button></div></div>
@@ -567,10 +610,71 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
     HagahCompartilhar.versiculo(texto, `${nomeLivro(cod)} ${cap}:${ver}`,
       incluir ? nota : "");
   };
+  $("#f-imagem").onclick = () => criarImagem(texto, `${nomeLivro(cod)} ${cap}:${ver}`);
   $("#f-original").onclick = () => {
     folha.hidden = true;
     abrirAba("estudo");
     if (window.HagahEstudo && HagahEstudo.abrirOriginal) HagahEstudo.abrirOriginal(cod, cap, ver);
+  };
+}
+
+
+// Criar imagem do versículo: fundos e fontes à escolha, prévia ao vivo.
+function criarImagem(texto, referencia) {
+  const folha = $("#folha"); folha.hidden = false;
+  const fundos = [["Verde", "#2e3d1e", "#556b2f"], ["Noite", "#101828", "#344054"],
+    ["Aurora", "#7c2d12", "#f59e0b"], ["Céu", "#0c4a6e", "#38bdf8"],
+    ["Vinho", "#4c0519", "#9f1239"], ["Areia", "#fef3c7", "#fde68a"]];
+  const fontes = [["Clássica", "Georgia, serif"], ["Moderna", "system-ui, sans-serif"],
+    ["Manuscrita", "'Segoe Script', cursive"], ["Forte", "Impact, sans-serif"]];
+  folha.innerHTML = `<div class="linha"><span class="ref">🎨 Criar imagem</span>
+    <span class="espaco"></span><button class="icone" id="img-fechar">✕</button></div>
+    <canvas id="img-previa" width="540" height="675" style="width:100%;border-radius:14px"></canvas>
+    <div class="linha">${fundos.map(([n], i) =>
+      `<button class="chip" data-fundo="${i}">${n}</button>`).join("")}</div>
+    <div class="linha">${fontes.map(([n], i) =>
+      `<button class="chip" data-fonte="${i}">${n}</button>`).join("")}</div>
+    <div class="linha"><button id="img-compartilhar">Compartilhar</button>
+    <button class="secundario" id="img-baixar">Baixar</button></div>`;
+  let fundo = 0, fonte = 0;
+  const desenhar = (canvas) => {
+    const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, fundos[fundo][1]); g.addColorStop(1, fundos[fundo][2]);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = fundo === 5 ? "#451a03" : "#fffdf7"; ctx.textAlign = "center";
+    ctx.font = `italic ${W * 0.052}px ${fontes[fonte][1]}`;
+    const palavras = ("“" + texto + "”").split(/\s+/); const linhas = []; let atual = "";
+    for (const p of palavras) {
+      const t = atual ? atual + " " + p : p;
+      if (ctx.measureText(t).width > W * 0.82 && atual) { linhas.push(atual); atual = p; }
+      else atual = t;
+    }
+    if (atual) linhas.push(atual);
+    let y = H / 2 - linhas.length * W * 0.035;
+    for (const l of linhas.slice(0, 12)) { ctx.fillText(l, W / 2, y); y += W * 0.07; }
+    ctx.font = `700 ${W * 0.04}px ${fontes[fonte][1]}`;
+    ctx.fillText(referencia, W / 2, y + W * 0.04);
+    ctx.font = `${W * 0.028}px sans-serif`;
+    ctx.fillText("הגה · Bíblia Hagah", W / 2, H - W * 0.05);
+  };
+  const previa = $("#img-previa"); desenhar(previa);
+  folha.querySelectorAll("[data-fundo]").forEach((b) => b.onclick = () => { fundo = Number(b.dataset.fundo); desenhar(previa); });
+  folha.querySelectorAll("[data-fonte]").forEach((b) => b.onclick = () => { fonte = Number(b.dataset.fonte); desenhar(previa); });
+  $("#img-fechar").onclick = () => folha.hidden = true;
+  const gerar = () => new Promise((res) => {
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+    desenhar(c); c.toBlob(res, "image/png");
+  });
+  $("#img-baixar").onclick = async () => {
+    const blob = await gerar(); const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "hagah-versiculo.png"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $("#img-compartilhar").onclick = async () => {
+    const blob = await gerar();
+    HagahCompartilhar.generico({ titulo: referencia + " — Bíblia Hagah",
+      texto: texto + " — " + referencia, imagem: blob });
   };
 }
 
@@ -597,7 +701,21 @@ function renderPlanos() {
     p[id] = p[id] || []; if (!p[id].includes(hojeISO())) p[id].push(hojeISO());
     guarda.set("planos", p); renderPlanos();
   });
-  $("#aba-planos").querySelectorAll("[data-plano]").forEach((b) => b.onclick = () => abrirAba("biblia"));
+  $("#aba-planos").querySelectorAll("[data-plano]").forEach((b) => b.onclick = async () => {
+    await livros();
+    const [id, , dias] = PLANOS.find(([p]) => p === b.dataset.plano);
+    const escopo = id === "nt-90" ? LIVROS.slice(39)
+      : id === "salmos-30" ? LIVROS.filter((l) => l.codigo === "PSA")
+      : id === "proverbios-31" ? LIVROS.filter((l) => l.codigo === "PRO")
+      : id === "evangelhos" ? LIVROS.filter((l) => ["MAT","MRK","LUK","JHN"].includes(l.codigo))
+      : LIVROS;
+    const capitulos = [];
+    escopo.forEach((l) => { for (let c = 1; c <= l.capitulos; c++) capitulos.push([l.codigo, c]); });
+    const dia = Math.min((prog[id] || []).length, dias - 1);
+    const porDia = Math.ceil(capitulos.length / dias);
+    const [cod, cap] = capitulos[Math.min(dia * porDia, capitulos.length - 1)];
+    abrirVersiculo(cod, cap, 1, "blivre");
+  });
 }
 
 // ---------- Perfil / personalização / login ----------

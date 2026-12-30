@@ -57,6 +57,7 @@
     { id: "mapas", titulo: "Mapas", sub: "Lugares bíblicos" },
     { id: "rotas", titulo: "Rotas", sub: "Jornadas" },
     { id: "linha-tempo", titulo: "Linha do tempo", sub: "Eventos" },
+    { id: "concordancia", titulo: "Concordância", sub: "Onde a palavra aparece" },
     { id: "biblioteca", titulo: "Biblioteca", sub: "125 módulos" }
   ];
 
@@ -155,6 +156,7 @@
     if (!raiz) return;
     estilos();
     var base = (opcoes && opcoes.baseDados) || "dados/";
+    var abrirVersiculoCb = opcoes && opcoes.abrirVersiculo;
     if (base.slice(-1) !== "/") base += "/";
     var cache = {};
 
@@ -1079,6 +1081,60 @@
               cx.appendChild(div);
             }, "Buscar evento");
         });
+      },
+      "concordancia": function (caixa) {
+        caixa.appendChild(el("p", "he-meta",
+          "Todas as ocorrências da palavra na BLIVRE (palavra exata, sem acento serve)."));
+        var linha = el("div", "he-linha");
+        var campo = el("input", "he-busca"); campo.type = "search";
+        campo.placeholder = "Palavra, ex.: coração"; campo.style.flex = "1";
+        var btn = el("button", "he-acao", "Buscar"); btn.type = "button";
+        linha.appendChild(campo); linha.appendChild(btn); caixa.appendChild(linha);
+        var resultado = el("div"); caixa.appendChild(resultado);
+        function buscarPalavra() {
+          var termo = semAcento(campo.value.trim()).replace(/[^a-z0-9 ]/g, " ").trim();
+          if (!termo) return;
+          resultado.innerHTML = ""; resultado.appendChild(el("p", "he-meta", "Buscando…"));
+          buscar("busca-blivre.json").then(function (indice) {
+            if (!indice || !indice.versiculos) { resultado.innerHTML = ""; emBreve(resultado); return; }
+            var re = new RegExp("(^|[^a-z0-9])" + termo.replace(/ /g, "[^a-z0-9]+") + "([^a-z0-9]|$)");
+            var achados = indice.versiculos.filter(function (v) { return re.test(v[3] || ""); });
+            resultado.innerHTML = "";
+            resultado.appendChild(el("p", null,
+              achados.length + (achados.length === 1 ? " versículo" : " versículos") +
+              " com “" + campo.value.trim() + "”"));
+            var mostrar = 100;
+            function desenhar() {
+              resultado.querySelectorAll(".he-ocorrencia,.he-mais").forEach(function (n) { n.remove(); });
+              achados.slice(0, mostrar).forEach(function (v) {
+                var cod = indice.livros[v[0]];
+                var item = el("div", "he-item he-clicavel he-ocorrencia");
+                item.appendChild(el("b", null, nomeLivro(cod) + " " + v[1] + ":" + v[2]));
+                var trecho = el("div", "he-meta", "…");
+                item.appendChild(trecho);
+                buscar("blivre/" + cod + ".json").then(function (livro) {
+                  var caps = livro && (livro.capitulos || livro);
+                  var texto = caps && caps[v[1] - 1] && caps[v[1] - 1][v[2] - 1];
+                  trecho.textContent = texto || "";
+                });
+                item.addEventListener("click", function () {
+                  if (abrirVersiculoCb) abrirVersiculoCb(cod, v[1], v[2], "blivre");
+                });
+                resultado.appendChild(item);
+              });
+              if (achados.length > mostrar) {
+                var mais = el("button", "he-compartilhar he-mais",
+                  "Mostrar mais (" + (achados.length - mostrar) + " restantes)");
+                mais.type = "button";
+                mais.addEventListener("click", function () { mostrar += 100; desenhar(); });
+                resultado.appendChild(mais);
+              }
+            }
+            desenhar();
+          });
+        }
+        btn.addEventListener("click", buscarPalavra);
+        campo.addEventListener("keydown", function (e) { if (e.key === "Enter") buscarPalavra(); });
       },
       "biblioteca": function (caixa) {
         return catalogo().then(function (mods) {
