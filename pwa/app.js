@@ -587,7 +587,10 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
     </div>
     <div id="f-nota" hidden><textarea id="f-nota-texto" rows="3" placeholder="Sua anotação (privada)">${esc(notas[chave] || "")}</textarea>
       <div class="linha"><button id="f-nota-salvar">Salvar anotação</button></div></div>
-    ${notas[chave] ? `<p class="muted">📝 ${esc(notas[chave])}</p>` : ""}`;
+    ${notas[chave] ? `<p class="muted">📝 ${esc(notas[chave])}</p>` : ""}
+    <div id="f-estudos">
+      ${[["concordancia","🔎 Concordância"],["utley","📚 Comentário — Bob Utley"],["refs","🔗 Referências cruzadas"],["notas","📝 Notas e perguntas"],["lugares","🗺️ Lugares neste versículo"],["original","א Original"],["video","▶ Vídeo relacionado"]].map(([id,t])=>`<details class="f-secao" data-secao="${id}"><summary>${t}</summary><div class="f-corpo"><p class="muted">Toque para carregar.</p></div></details>`).join("")}
+    </div>`;
   $("#folha-fechar").onclick = () => folha.hidden = true;
   folha.querySelectorAll(".cor").forEach((b) => b.onclick = () => {
     marcacoes[chave] = Object.assign({}, m, { cor: m.cor === b.dataset.cor ? null : b.dataset.cor });
@@ -611,6 +614,7 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
       incluir ? nota : "");
   };
   $("#f-imagem").onclick = () => criarImagem(texto, `${nomeLivro(cod)} ${cap}:${ver}`, () => folhaVersiculo(cod, cap, ver, traducao));
+  carregarEstudosFolha(cod, cap, ver, texto);
   $("#f-original").onclick = () => {
     folha.hidden = true;
     abrirAba("estudo");
@@ -618,6 +622,93 @@ async function folhaVersiculo(cod, cap, ver, traducao) {
   };
 }
 
+
+// Estudos dentro da folha rolável: cada seção carrega só ao abrir.
+function carregarEstudosFolha(cod, cap, ver, texto) {
+  const folha = $("#folha"); folha.scrollTop = 0;
+  const cacheDados = {};
+  const buscar = (url) => cacheDados[url] || (cacheDados[url] = fetch(url).then(r => r.ok ? r.json() : null).catch(() => null));
+  const vazio = (c, t) => c.innerHTML = `<p class="muted">${esc(t || "Nada neste versículo.")}</p>`;
+  const abrirRef = (c) => c.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => {
+    const [lc, lcap, lver] = b.dataset.ref.split("."); folhaVersiculo(lc, Number(lcap), Number(lver), "blivre");
+  });
+  folha.querySelectorAll(".f-secao").forEach(det => det.addEventListener("toggle", async () => {
+    if (!det.open || det.dataset.carregado) return; det.dataset.carregado = "1";
+    const corpo = det.querySelector(".f-corpo"); corpo.innerHTML = `<p class="muted">Carregando…</p>`;
+    const id = det.dataset.secao;
+    try {
+      if (id === "concordancia") {
+        const parar = new Set("para como mais muito sobre entre também quando onde porque pelo pela pelos pelas este esta esse essa isso aquilo foram seja sendo seus suas dele dela deles delas nosso nossa vosso vossa".split(" "));
+        const palavras = [...new Set(String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w => w.length >= 4 && !parar.has(w)))].slice(0,18);
+        corpo.innerHTML = `<div class="linha">${palavras.map(w=>`<button class="chip" data-palavra="${esc(w)}">${esc(w)}</button>`).join("")}</div><div id="f-conc-resultado"></div>`;
+        corpo.querySelectorAll("[data-palavra]").forEach(b => b.onclick = async () => {
+          const alvo = corpo.querySelector("#f-conc-resultado"); alvo.innerHTML = `<p class="muted">Buscando…</p>`;
+          const indice = await buscar("dados/busca-blivre.json"); if (!indice) return vazio(alvo);
+          const re = new RegExp("(^|[^a-z0-9])" + b.dataset.palavra + "([^a-z0-9]|$)");
+          const achados = indice.versiculos.filter(v => re.test(v[3] || ""));
+          alvo.innerHTML = `<p><strong>${achados.length}</strong> versículos com “${esc(b.dataset.palavra)}”</p>` +
+            achados.slice(0,30).map(v=>{const lc=indice.livros[v[0]];return `<button class="chip" data-ref="${lc}.${v[1]}.${v[2]}">${esc(nomeLivro(lc))} ${v[1]}:${v[2]}</button>`}).join(" ");
+          abrirRef(alvo);
+        });
+      } else if (id === "utley") {
+        const indice = await buscar("dados/utley/indice.json");
+        const livro = indice && indice.livros.find(l => l.codigo === cod);
+        if (!livro) return vazio(corpo, "Utley ainda não tem comentário deste livro em português.");
+        const dados = await buscar("dados/utley/" + livro.arquivo);
+        const secoes = (dados.secoes || []).filter(s => Number(s.capitulo) === cap && (!s.versiculo_inicio || (ver >= s.versiculo_inicio && ver <= (s.versiculo_fim || s.versiculo_inicio))));
+        if (!secoes.length) return vazio(corpo, "Sem seção do Utley para este versículo.");
+        corpo.innerHTML = `<p class="muted">${esc(dados.marcador || "Fonte humana — Bob Utley")}</p>` + secoes.map(s=>`<details class="f-sub"><summary>${esc(s.titulo || (nomeLivro(cod)+" "+cap))}</summary>${String(s.texto||"").split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join("")}</details>`).join("");
+      } else if (["refs","notas","lugares"].includes(id)) {
+        const d = await buscar(`dados/versiculo/${cod}.json`); if (!d) return vazio(corpo);
+        if (id === "refs") {
+          const refs = (d.refs || {})[cap+":"+ver] || [];
+          if (!refs.length) return vazio(corpo);
+          corpo.innerHTML = `<p class="muted">Fonte humana — OpenBible.info</p><div class="linha">` + refs.map(r=>`<button class="chip" data-ref="${r[0]}.${r[1]}.${r[2]}">${esc(nomeLivro(r[0]))} ${r[1]}:${r[2]}${r[3]&&r[3]!==r[2]?"–"+r[3]:""}</button>`).join("") + `</div>`; abrirRef(corpo);
+        } else if (id === "notas") {
+          const dentro = a => (a || []).filter(x => ver >= x[0] && ver <= (x[1] || x[0]));
+          const notas = dentro((d.notas || {})[cap]), perguntas = dentro((d.perguntas || {})[cap]);
+          if (!notas.length && !perguntas.length) return vazio(corpo);
+          corpo.innerHTML = notas.map(n=>`<div class="f-item"><strong>${esc(n[2])}</strong><p>${esc(n[3])}</p><p class="muted">${esc(n[4]||"")}</p></div>`).join("") +
+            perguntas.map(q=>`<div class="f-item"><strong>${esc(q[2])}</strong><p>${esc(q[3])}</p><p class="muted">${esc(q[4]||"")}</p></div>`).join("");
+        } else {
+          const lugares = (d.lugares || {})[cap+":"+ver] || [];
+          if (!lugares.length) return vazio(corpo);
+          corpo.innerHTML = lugares.map(l=>`<div class="f-item"><strong>${esc(l[0])}</strong>${l[3]?` · ${esc(l[3])}`:""}${l[4]?`<br><span class="muted">${esc(l[4])}</span>`:""}
+            ${isFinite(l[1])&&isFinite(l[2])?`<iframe class="f-mapa" loading="lazy" title="Mapa de ${esc(l[0])}" src="https://www.openstreetmap.org/export/embed.html?bbox=${l[2]-0.08}%2C${l[1]-0.05}%2C${l[2]+0.08}%2C${l[1]+0.05}&layer=mapnik&marker=${l[1]}%2C${l[2]}"></iframe><p class="muted">© OpenStreetMap contributors</p>`:""}
+            <p class="muted">${esc(l[5]||"")}</p></div>`).join("");
+        }
+      } else if (id === "original") {
+        const d = await buscar(`dados/original/${cod}.json`);
+        const palavras = d && d.versiculos && d.versiculos[cap+":"+ver];
+        if (!palavras || !palavras.length) return vazio(corpo);
+        const at = LIVROS.findIndex(l=>l.codigo===cod) < 39;
+        corpo.innerHTML = `<div class="palavras ${at?"rtl":""}">` + palavras.map(p=>`<div class="palavra"><span class="orig">${esc(p[0])}</span><br><span class="trans">${esc(p[1]||"")}</span><br><span class="gloss">${esc(p[2]||"")}</span><br><span class="muted">${esc(p[3]||"")}${p[4]?" · "+esc(p[4]):""}</span></div>`).join("") + `</div><p class="muted">Fonte humana — STEPBible (CC BY 4.0)</p>`;
+      } else if (id === "video") {
+        corpo.innerHTML = `<button class="secundario" id="f-video-buscar">▶ Buscar vídeo relacionado</button><div id="f-video-area"></div>`;
+        corpo.querySelector("#f-video-buscar").onclick = async (e) => {
+          e.target.disabled = true; const area = corpo.querySelector("#f-video-area"); area.innerHTML = `<p class="muted">Buscando…</p>`;
+          const cfg = (window.HAGAH_CONFIG || {}).supabase || {};
+          if (!cfg.url || !cfg.anonKey) return vazio(area, "Em breve.");
+          const r = await fetch(cfg.url.replace(/\/$/,"") + "/functions/v1/videos", {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey}}).catch(()=>null);
+          const dados = r && r.ok ? await r.json().catch(()=>null) : null;
+          const videos = (dados && dados.videos) || [];
+          const alvo = `${cod}.${cap}.${ver}`, capAlvo = `${cod}.${cap}`;
+          const v = videos.find(x=>(x.passage_ids||[]).includes(alvo)) || videos.find(x=>(x.passage_ids||[]).some(p=>String(p).startsWith(capAlvo))) || videos.find(x=>String(x.titulo||"").toLowerCase().includes(nomeLivro(cod).toLowerCase()));
+          if (!v) return vazio(area, "Nenhum vídeo relacionado encontrado.");
+          area.innerHTML = `<div class="f-item">${v.capa?`<img class="capa" loading="lazy" src="${esc(v.capa)}" alt="">`:""}<strong>${esc(v.titulo)}</strong><p class="muted">Vídeo relacionado · YouVersion</p><button id="f-video-assistir">▶ Assistir</button><div id="f-video-player"></div></div>`;
+          area.querySelector("#f-video-assistir").onclick = async () => {
+            const frescoR = await fetch(cfg.url.replace(/\/$/,"") + "/functions/v1/videos?id=" + encodeURIComponent(v.id), {headers:{apikey:cfg.anonKey,Authorization:"Bearer "+cfg.anonKey}}).catch(()=>null);
+            const fresco = frescoR && frescoR.ok ? await frescoR.json().catch(()=>null) : null;
+            const video = (fresco && fresco.video) || v, stream = video.stream_hls || video.preview;
+            const playerArea = area.querySelector("#f-video-player");
+            playerArea.innerHTML = stream ? `<video class="f-video" controls playsinline ${video.capa?`poster="${esc(video.capa)}"`:""} src="${esc(stream)}"></video>` : `<p class="muted">Stream indisponível.</p>`;
+            const player = playerArea.querySelector("video"); if (player) player.play().catch(()=>{});
+          };
+        };
+      }
+    } catch (e) { vazio(corpo, "Não foi possível carregar agora."); }
+  }));
+}
 
 // Criar imagem do versículo: prévia proporcional com o texto sempre visível.
 function criarImagem(texto, referencia, voltar) {
