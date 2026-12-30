@@ -710,95 +710,100 @@ function carregarEstudosFolha(cod, cap, ver, texto) {
   }));
 }
 
-// Criar imagem do versículo: prévia proporcional com o texto sempre visível.
+// Criar imagem: paisagens livres, foto própria, degradês, fontes,
+// véu/sombra, formatos, tamanho e texto/referência arrastáveis.
 function criarImagem(texto, referencia, voltar) {
   const folha = $("#folha"); folha.hidden = false; folha.scrollTop = 0;
-  const versiculo = String(texto || "").trim();
-  const ref = String(referencia || "").trim();
-  const fundos = [["Verde", "#2e3d1e", "#556b2f"], ["Noite", "#101828", "#344054"],
-    ["Aurora", "#7c2d12", "#f59e0b"], ["Céu", "#0c4a6e", "#38bdf8"],
-    ["Vinho", "#4c0519", "#9f1239"], ["Areia", "#fef3c7", "#fde68a"]];
-  const fontes = [["Clássica", "Georgia, 'Times New Roman', serif"], ["Moderna", "system-ui, Arial, sans-serif"],
-    ["Manuscrita", "'Segoe Script', 'Comic Sans MS', cursive"], ["Forte", "Impact, 'Arial Black', sans-serif"]];
-  folha.innerHTML = `<div class="linha img-cabeca">
-      <button class="secundario" id="img-voltar">← Voltar</button>
-      <span class="ref">🎨 Criar imagem</span><span class="espaco"></span>
-      <button class="icone" id="img-fechar" aria-label="Fechar">✕</button></div>
+  const versiculo = String(texto || "").trim(), ref = String(referencia || "").trim();
+  const fundos = [["Verde","#2e3d1e","#556b2f"],["Noite","#101828","#344054"],["Aurora","#7c2d12","#f59e0b"],["Céu","#0c4a6e","#38bdf8"],["Vinho","#4c0519","#9f1239"],["Areia","#fef3c7","#fde68a"]];
+  const fontes = [["Clássica","Georgia,'Times New Roman',serif"],["Moderna","system-ui,Arial,sans-serif"],["Manuscrita","'Segoe Script','Comic Sans MS',cursive"],["Forte","Impact,'Arial Black',sans-serif"]];
+  const formatos = [["Feed 4:5",1080,1350,"4/5"],["Story 9:16",1080,1920,"9/16"],["Quadrado",1080,1080,"1/1"]];
+  folha.innerHTML = `<div class="linha img-cabeca"><button class="secundario" id="img-voltar">← Voltar</button>
+    <span class="ref">🎨 Criar imagem</span><span class="espaco"></span><button class="icone" id="img-fechar" aria-label="Fechar">✕</button></div>
     <div id="img-previa" role="img" aria-label="${esc(versiculo)} — ${esc(ref)}">
-      <div class="img-texto">“${esc(versiculo)}”</div>
-      <div class="img-ref">${esc(ref)}</div>
-      <div class="img-assinatura">הגה · Bíblia Hagah</div>
+      <div class="img-veu"></div><div class="img-texto" title="Arraste para reposicionar">“${esc(versiculo)}”</div>
+      <div class="img-ref" title="Arraste para reposicionar">${esc(ref)}</div>
+      <div class="img-credito"></div><div class="img-assinatura">הגה · Bíblia Hagah</div></div>
+    <p class="muted img-dica">Arraste o versículo e a referência para onde quiser.</p>
+    <div class="img-galeria" id="img-galeria"><span class="muted">Carregando paisagens…</span></div>
+    <div class="linha img-opcoes"><label class="chip img-foto-propria">📷 Minha foto<input id="img-arquivo" type="file" accept="image/*" hidden></label>
+    ${fundos.map(([n],i)=>`<button class="chip" data-fundo="${i}">${n}</button>`).join("")}</div>
+    <div class="linha img-opcoes">${fontes.map(([n],i)=>`<button class="chip${i===0?" ativo":""}" data-fonte="${i}">${n}</button>`).join("")}
+    ${formatos.map(([n],i)=>`<button class="chip${i===0?" ativo":""}" data-formato="${i}">${n}</button>`).join("")}</div>
+    <div class="img-controles">
+      <label>Tamanho da fonte <input id="img-tamanho" type="range" min="70" max="150" value="100"></label>
+      <label>Véu <input id="img-veu" type="range" min="0" max="75" value="35"></label>
+      <label>Sombra <input id="img-sombra" type="range" min="0" max="100" value="55"></label>
     </div>
-    <div class="linha img-opcoes">${fundos.map(([n], i) =>
-      `<button class="chip${i===0?" ativo":""}" data-fundo="${i}">${n}</button>`).join("")}</div>
-    <div class="linha img-opcoes">${fontes.map(([n], i) =>
-      `<button class="chip${i===0?" ativo":""}" data-fonte="${i}">${n}</button>`).join("")}</div>
-    <div class="linha"><button id="img-compartilhar">Compartilhar</button>
-    <button class="secundario" id="img-baixar">Baixar</button></div>`;
-  let fundo = 0, fonte = 0;
-  const previa = $("#img-previa");
-  const aplicarPrevia = () => {
-    previa.style.background = `linear-gradient(180deg, ${fundos[fundo][1]}, ${fundos[fundo][2]})`;
-    previa.style.color = fundo === 5 ? "#451a03" : "#fffdf7";
-    previa.style.fontFamily = fontes[fonte][1];
-    // Fonte menor para versículo longo: nunca some nem estoura a prévia.
-    const n = versiculo.length;
-    previa.style.setProperty("--img-tam", n > 320 ? "15px" : n > 220 ? "17px" : n > 140 ? "19px" : "22px");
-    folha.querySelectorAll("[data-fundo]").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.fundo) === fundo));
-    folha.querySelectorAll("[data-fonte]").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.fonte) === fonte));
+    <div class="linha"><button id="img-compartilhar">Compartilhar</button><button class="secundario" id="img-baixar">Baixar</button></div>`;
+  let fundo=0,fonte=0,formato=0,imagem=null,credito="",escala=1,veu=.35,sombra=.55;
+  const posTexto={x:50,y:44},posRef={x:50,y:72};
+  const previa=$("#img-previa"),elTexto=previa.querySelector(".img-texto"),elRef=previa.querySelector(".img-ref");
+  const aplicar=()=>{
+    previa.style.aspectRatio=formatos[formato][3];
+    previa.style.backgroundImage=imagem?`url("${imagem.src}")`:`linear-gradient(180deg,${fundos[fundo][1]},${fundos[fundo][2]})`;
+    previa.style.backgroundSize="cover";previa.style.backgroundPosition="center";
+    previa.style.color=!imagem&&fundo===5?"#451a03":"#fffdf7";previa.style.fontFamily=fontes[fonte][1];
+    const base=versiculo.length>320?15:versiculo.length>220?17:versiculo.length>140?19:22;
+    previa.style.setProperty("--img-tam",(base*escala)+"px");
+    previa.querySelector(".img-veu").style.background=`rgba(0,0,0,${imagem?veu:0})`;
+    previa.style.textShadow=`0 2px ${Math.round(sombra*14)}px rgba(0,0,0,${sombra*.75})`;
+    elTexto.style.left=posTexto.x+"%";elTexto.style.top=posTexto.y+"%";
+    elRef.style.left=posRef.x+"%";elRef.style.top=posRef.y+"%";
+    previa.querySelector(".img-credito").textContent=credito;
+    folha.querySelectorAll("[data-fonte]").forEach(b=>b.classList.toggle("ativo",Number(b.dataset.fonte)===fonte));
+    folha.querySelectorAll("[data-formato]").forEach(b=>b.classList.toggle("ativo",Number(b.dataset.formato)===formato));
+    folha.querySelectorAll("[data-fundo]").forEach(b=>b.classList.toggle("ativo",!imagem&&Number(b.dataset.fundo)===fundo));
   };
-  aplicarPrevia();
-  folha.querySelectorAll("[data-fundo]").forEach((b) => b.onclick = () => { fundo = Number(b.dataset.fundo); aplicarPrevia(); });
-  folha.querySelectorAll("[data-fonte]").forEach((b) => b.onclick = () => { fonte = Number(b.dataset.fonte); aplicarPrevia(); });
-  $("#img-fechar").onclick = () => { folha.hidden = true; };
-  $("#img-voltar").onclick = () => { if (voltar) voltar(); else folha.hidden = true; };
-  const desenhar = (canvas) => {
-    const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, fundos[fundo][1]); g.addColorStop(1, fundos[fundo][2]);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = fundo === 5 ? "#451a03" : "#fffdf7";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.shadowColor = fundo === 5 ? "transparent" : "rgba(0,0,0,.35)"; ctx.shadowBlur = W * 0.008;
-    const quebrar = (tam) => {
-      ctx.font = `italic ${tam}px ${fontes[fonte][1]}`;
-      const linhas = []; let atual = "";
-      for (const palavra of (`“${versiculo}”`).split(/\s+/)) {
-        const teste = atual ? atual + " " + palavra : palavra;
-        if (ctx.measureText(teste).width > W * 0.84 && atual) { linhas.push(atual); atual = palavra; }
-        else atual = teste;
-      }
-      if (atual) linhas.push(atual);
-      return linhas;
-    };
-    let tam = W * 0.056, linhas = quebrar(tam);
-    while ((linhas.length * tam * 1.38 > H * 0.62 || linhas.length > 14) && tam > W * 0.026) {
-      tam *= 0.92; linhas = quebrar(tam);
-    }
-    ctx.font = `italic ${tam}px ${fontes[fonte][1]}`;
-    const alturaTexto = linhas.length * tam * 1.38;
-    let y = H * 0.47 - alturaTexto / 2 + tam * 0.69;
-    for (const linha of linhas) { ctx.fillText(linha, W / 2, y); y += tam * 1.38; }
-    ctx.font = `700 ${W * 0.042}px ${fontes[fonte][1]}`;
-    ctx.fillText(ref, W / 2, Math.min(y + W * 0.035, H * 0.88));
-    ctx.shadowBlur = 0;
-    ctx.font = `${W * 0.028}px sans-serif`;
-    ctx.fillText("הגה · Bíblia Hagah", W / 2, H - W * 0.055);
+  const arrastar=(el,pos)=>{el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);
+    const mover=ev=>{const r=previa.getBoundingClientRect();pos.x=Math.max(8,Math.min(92,(ev.clientX-r.left)/r.width*100));pos.y=Math.max(6,Math.min(92,(ev.clientY-r.top)/r.height*100));aplicar();};
+    const soltar=()=>{el.removeEventListener("pointermove",mover);el.removeEventListener("pointerup",soltar);};
+    el.addEventListener("pointermove",mover);el.addEventListener("pointerup",soltar);});};
+  arrastar(elTexto,posTexto);arrastar(elRef,posRef);aplicar();
+  fetch("dados/wallpapers/creditos.json").then(r=>r.ok?r.json():[]).then(lista=>{
+    const g=$("#img-galeria");if(!g)return;
+    g.innerHTML=lista.map((w,i)=>`<button class="img-thumb" data-wall="${i}" title="${esc(w.nome)} — ${esc(w.autor)}, ${esc(w.licenca)}"><img loading="lazy" src="${esc(w.url)}" alt="${esc(w.nome)}"></button>`).join("");
+    g.querySelectorAll("[data-wall]").forEach(b=>b.onclick=()=>{const w=lista[Number(b.dataset.wall)];const img=new Image();
+      img.onload=()=>{imagem=img;credito=`Foto: ${w.autor} · ${w.licenca} · Wikimedia Commons`;aplicar();};img.crossOrigin="anonymous";img.src=w.url;});
+  }).catch(()=>{});
+  $("#img-arquivo").onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();
+    img.onload=()=>{imagem=img;credito="";aplicar();};img.src=URL.createObjectURL(f);};
+  folha.querySelectorAll("[data-fundo]").forEach(b=>b.onclick=()=>{fundo=Number(b.dataset.fundo);imagem=null;credito="";aplicar();});
+  folha.querySelectorAll("[data-fonte]").forEach(b=>b.onclick=()=>{fonte=Number(b.dataset.fonte);aplicar();});
+  folha.querySelectorAll("[data-formato]").forEach(b=>b.onclick=()=>{formato=Number(b.dataset.formato);aplicar();});
+  $("#img-tamanho").oninput=e=>{escala=Number(e.target.value)/100;aplicar();};
+  $("#img-veu").oninput=e=>{veu=Number(e.target.value)/100;aplicar();};
+  $("#img-sombra").oninput=e=>{sombra=Number(e.target.value)/100;aplicar();};
+  $("#img-fechar").onclick=()=>folha.hidden=true;
+  $("#img-voltar").onclick=()=>voltar?voltar():folha.hidden=true;
+  const desenhar=canvas=>{
+    const ctx=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
+    if(imagem){const esc=Math.max(W/imagem.naturalWidth,H/imagem.naturalHeight),w=imagem.naturalWidth*esc,h=imagem.naturalHeight*esc;
+      ctx.drawImage(imagem,(W-w)/2,(H-h)/2,w,h);ctx.fillStyle=`rgba(0,0,0,${veu})`;ctx.fillRect(0,0,W,H);}
+    else{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,fundos[fundo][1]);g.addColorStop(1,fundos[fundo][2]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+    ctx.fillStyle=!imagem&&fundo===5?"#451a03":"#fffdf7";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.shadowColor=`rgba(0,0,0,${sombra*.75})`;ctx.shadowBlur=W*.014*sombra;ctx.shadowOffsetY=3;
+    const quebrar=tam=>{ctx.font=`italic ${tam}px ${fontes[fonte][1]}`;const linhas=[];let atual="";
+      for(const palavra of (`“${versiculo}”`).split(/\s+/)){const teste=atual?atual+" "+palavra:palavra;
+        if(ctx.measureText(teste).width>W*.84&&atual){linhas.push(atual);atual=palavra;}else atual=teste;}
+      if(atual)linhas.push(atual);return linhas;};
+    let tam=W*.056*escala,linhas=quebrar(tam);
+    while(linhas.length*tam*1.38>H*.66&&tam>W*.024){tam*=.92;linhas=quebrar(tam);}
+    ctx.font=`italic ${tam}px ${fontes[fonte][1]}`;
+    let y=H*posTexto.y/100-(linhas.length*tam*1.38)/2+tam*.69;
+    for(const linha of linhas){ctx.fillText(linha,W*posTexto.x/100,y);y+=tam*1.38;}
+    ctx.font=`700 ${W*.042*Math.max(.8,escala)}px ${fontes[fonte][1]}`;
+    ctx.fillText(ref,W*posRef.x/100,H*posRef.y/100);
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.font=`${W*.024}px sans-serif`;ctx.textAlign="left";
+    if(credito)ctx.fillText(credito,W*.035,H-W*.075);
+    ctx.textAlign="center";ctx.font=`${W*.028}px sans-serif`;ctx.fillText("הגה · Bíblia Hagah",W/2,H-W*.04);
   };
-  const gerar = () => new Promise((res) => {
-    const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
-    desenhar(c); c.toBlob(res, "image/png");
-  });
-  $("#img-baixar").onclick = async () => {
-    const blob = await gerar(); const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = "hagah-versiculo.png"; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  };
-  $("#img-compartilhar").onclick = async () => {
-    const blob = await gerar();
-    HagahCompartilhar.generico({ titulo: ref + " — Bíblia Hagah",
-      texto: versiculo + " — " + ref, imagem: blob });
-  };
+  const gerar=()=>new Promise(res=>{const c=document.createElement("canvas");
+    c.width=formatos[formato][1];c.height=formatos[formato][2];desenhar(c);c.toBlob(res,"image/png");});
+  $("#img-baixar").onclick=async()=>{const blob=await gerar(),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="hagah-versiculo.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);};
+  $("#img-compartilhar").onclick=async()=>{const blob=await gerar();
+    HagahCompartilhar.generico({titulo:ref+" — Bíblia Hagah",texto:versiculo+" — "+ref,imagem:blob});};
 }
 
 // ---------- Planos ----------
