@@ -892,6 +892,7 @@ function permissoesAtuais() {
 }
 async function renderPerfil() {
   const perfil = guarda.get("perfil", {});
+  const contatos = guarda.get("contatos", {});
   const pers = guarda.get("personalizacao", {});
   const sessao = guarda.get("sessao", null);
   $("#aba-perfil").innerHTML = `
@@ -923,6 +924,17 @@ async function renderPerfil() {
             style="width:26px;height:26px;flex:none" aria-label="${rotulo}">
         </label>`).join("")}
       <p class="muted" id="permissoes-estado"></p></div>
+    <div class="card"><h2>Contatos e redes sociais</h2>
+      <p class="muted">Opcional. Você decide com quem compartilhar; o Hagah não é um app de conversa.</p>
+      <label>WhatsApp<input id="contato-whatsapp" value="${esc(contatos.whatsapp || "")}" placeholder="DDD + número" autocomplete="tel"></label>
+      <label>Instagram<input id="contato-instagram" value="${esc(contatos.instagram || "")}" placeholder="@usuario"></label>
+      <label>Facebook<input id="contato-facebook" value="${esc(contatos.facebook || "")}" placeholder="Nome ou link do perfil"></label>
+      <label>YouTube<input id="contato-youtube" value="${esc(contatos.youtube || "")}" placeholder="@canal ou link"></label>
+      <label>Compartilhar com<select id="contato-audiencia">
+        ${[["ninguem","Ninguém"],["caminham_junto","Quem caminha junto comigo"],["mesma_igreja","Mesma igreja"],["publico","Público"]].map(([v,n])=>`<option value="${v}" ${(contatos.audiencia||"ninguem")===v?"selected":""}>${n}</option>`).join("")}
+      </select></label>
+      <button id="contatos-salvar">Salvar contatos</button>
+      <p class="muted" id="contatos-estado"></p></div>
     <div class="card"><h2>Personalização</h2>
       <label>Tema<select id="pers-tema">
         ${[["aparelho", "Do aparelho"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, n]) =>
@@ -948,6 +960,24 @@ async function renderPerfil() {
       Comentário Bob Utley · Devocionais Charles Haddon Spurgeon (domínio público; tradução por IA marcada) ·
       Versículo do dia e vídeos licenciados via YouVersion.</p></div>`;
   ligarFallbackFoto($("#aba-perfil"));
+  $("#contatos-salvar").onclick = async () => {
+    const dados={whatsapp:$("#contato-whatsapp").value.trim(),instagram:$("#contato-instagram").value.trim(),
+      facebook:$("#contato-facebook").value.trim(),youtube:$("#contato-youtube").value.trim(),
+      audiencia:$("#contato-audiencia").value};
+    guarda.set("contatos",dados);
+    const estado=$("#contatos-estado");
+    if(!sessao||!window.HagahSupabase){estado.textContent="Guardado neste aparelho. Entre para compartilhar com quem você escolheu.";return;}
+    const r=await HagahSupabase.rest("POST","/rest/v1/perfil_contatos?on_conflict=perfil_id",
+      Object.assign({perfil_id:sessao.id},dados),{prefer:"resolution=merge-duplicates,return=minimal"});
+    estado.textContent=r.ok?"Contatos salvos. Só vê quem você escolheu.":"Guardado neste aparelho; não consegui sincronizar agora.";
+  };
+  if(sessao&&window.HagahSupabase){
+    HagahSupabase.rest("GET","/rest/v1/perfil_contatos?select=whatsapp,instagram,facebook,youtube,audiencia&perfil_id=eq."+encodeURIComponent(sessao.id))
+    .then(r=>{const c=r.ok&&r.dados&&r.dados[0];if(!c)return;guarda.set("contatos",c);
+      $("#contato-whatsapp").value=c.whatsapp||"";$("#contato-instagram").value=c.instagram||"";
+      $("#contato-facebook").value=c.facebook||"";$("#contato-youtube").value=c.youtube||"";
+      $("#contato-audiencia").value=c.audiencia||"ninguem";}).catch(()=>{});
+  }
   completarSessao();
   // Permissões: liga/desliga salva na hora no aparelho e na conta.
   const salvarPermissoes = async () => {

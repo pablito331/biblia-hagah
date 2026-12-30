@@ -1827,6 +1827,16 @@
       resultados.appendChild(cabeca);
       var contagens = el("p", "muted", "Caminhar junto: carregando…");
       resultados.appendChild(contagens);
+      var contatosEl=el("div");resultados.appendChild(contatosEl);
+      getLista("/rest/v1/perfil_contatos?select=whatsapp,instagram,facebook,youtube&perfil_id=eq."+encodeURIComponent(p.id))
+      .then(function(r){var c=r&&r[0];if(!c||!ctx.vivo())return;
+        var links=[];
+        if(c.whatsapp)links.push(["WhatsApp","https://wa.me/"+String(c.whatsapp).replace(/\D/g,"")]);
+        if(c.instagram)links.push(["Instagram","https://instagram.com/"+String(c.instagram).replace(/^@/,"")]);
+        if(c.facebook)links.push(["Facebook",/^https?:/.test(c.facebook)?c.facebook:"https://facebook.com/"+c.facebook]);
+        if(c.youtube)links.push(["YouTube",/^https?:/.test(c.youtube)?c.youtube:"https://youtube.com/"+c.youtube]);
+        links.forEach(function(par){var a=el("a",null,par[0]);a.href=par[1];a.target="_blank";a.rel="noopener";a.style.marginRight="12px";contatosEl.appendChild(a);});
+      });
       getLista("/rest/v1/conexoes_contagens?select=caminham_com_ela,caminha_com_quantos&perfil_id=eq." + encodeURIComponent(p.id))
         .then(function (r) {
           if (!ctx.vivo()) return;
