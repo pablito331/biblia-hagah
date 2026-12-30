@@ -1924,9 +1924,49 @@
   function secaoMomentos(ctx, secao) {
     if (!ctx.logado) return;
     var cartao=el("div","card");secao.appendChild(cartao);
-    cartao.appendChild(el("h2",null,"Momentos da caminhada"));
+    cartao.appendChild(el("h2",null,"Graça de hoje"));
     var fileira=el("div");fileira.style.cssText="display:flex;gap:14px;overflow-x:auto;padding:8px 2px";
     var detalhe=el("div");cartao.appendChild(fileira);cartao.appendChild(detalhe);
+    var formGraca=el("div");
+    formGraca.appendChild(el("p","muted","Compartilhe uma foto, vídeo curto, versículo ou parte de um estudo. Some após 24 horas."));
+    var tipoGraca=el("select");[["versiculo","Versículo"],["estudo","Parte de estudo"],["foto","Foto"],["video","Vídeo curto"]].forEach(function(x){var o=el("option",null,x[1]);o.value=x[0];tipoGraca.appendChild(o);});
+    var textoGraca=el("textarea");textoGraca.rows=3;textoGraca.placeholder="Escreva a graça de hoje…";
+    var refGraca=el("input");refGraca.placeholder="Referência (ex.: Salmos 23:1)";
+    var arquivoGraca=el("input");arquivoGraca.type="file";arquivoGraca.accept="image/*,video/*";
+    var statusGraca=el("p","muted","");statusGraca.setAttribute("role","status");
+    var btnGraca=botao("Publicar graça de hoje",null,function(){publicarGraca();});
+    formGraca.appendChild(tipoGraca);formGraca.appendChild(textoGraca);formGraca.appendChild(refGraca);
+    formGraca.appendChild(arquivoGraca);formGraca.appendChild(btnGraca);formGraca.appendChild(statusGraca);
+    cartao.appendChild(formGraca);
+    function publicarGraca(){
+      var tipo=tipoGraca.value,texto=textoGraca.value.trim();
+      if((tipo==="versiculo"||tipo==="estudo")&&!texto){statusGraca.textContent="Escreva o texto primeiro.";return;}
+      btnGraca.disabled=true;statusGraca.textContent="Publicando…";
+      var arquivo=arquivoGraca.files&&arquivoGraca.files[0];
+      var subir=Promise.resolve(null);
+      if(tipo==="foto"||tipo==="video"){
+        if(!arquivo){btnGraca.disabled=false;statusGraca.textContent="Escolha o arquivo.";return;}
+        if(arquivo.size>15*1024*1024){btnGraca.disabled=false;statusGraca.textContent="Arquivo grande demais (máximo 15 MB).";return;}
+        var cfg=window.HagahSupabase&&HagahSupabase.config();
+        var caminho=ctx.sessao.id+"/"+Date.now()+"-"+arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"-");
+        subir=fetch(cfg.url+"/storage/v1/object/gracas-hoje/"+caminho,{method:"POST",
+          headers:{apikey:cfg.anon,Authorization:"Bearer "+ctx.sessao.token,"Content-Type":arquivo.type||"application/octet-stream"},
+          body:arquivo}).then(function(r){if(!r.ok)throw new Error("upload");
+            return {caminho:caminho,url:cfg.url+"/storage/v1/object/public/gracas-hoje/"+caminho};});
+      }
+      garantirPerfil(ctx).then(function(){return subir;}).then(function(midia){
+        return rest("POST","/rest/v1/gracas_hoje",{perfil_id:ctx.sessao.id,igreja_id:ctx.minhaIgrejaId||null,
+          tipo:tipo,texto:texto||null,referencia:refGraca.value.trim()||null,
+          midia_url:midia?midia.url:null,midia_caminho:midia?midia.caminho:null},
+          {prefer:"return=representation"});
+      }).then(function(r){
+        btnGraca.disabled=false;
+        if(!r.ok){statusGraca.textContent="Não consegui publicar agora.";return;}
+        statusGraca.textContent="Graça de hoje publicada por 24 horas.";
+        textoGraca.value="";refGraca.value="";arquivoGraca.value="";
+        secao.innerHTML="";secaoMomentos(ctx,secao);
+      }).catch(function(){btnGraca.disabled=false;statusGraca.textContent="Não consegui publicar agora.";});
+    }
     function circulo(rotulo,foto,emoji,acao){
       var b=botao("","secundario",acao);b.style.cssText="display:grid;justify-items:center;gap:5px;border:0;background:none;min-width:72px";
       var c=el("span",null,foto?"":emoji);
@@ -1942,11 +1982,23 @@
     }
     Promise.all([
       getLista("/rest/v1/conexoes?select=seguido_id&seguidor_id=eq."+encodeURIComponent(ctx.sessao.id)),
-      getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+encodeURIComponent(ctx.sessao.id))
+      getLista("/rest/v1/vinculos_igreja?select=igreja_id,tipo&perfil_id=eq."+encodeURIComponent(ctx.sessao.id)),
+      getLista("/rest/v1/gracas_hoje?select=id,perfil_id,igreja_id,tipo,texto,referencia,midia_url,criado_em,expira_em&expira_em=gt."+encodeURIComponent(new Date().toISOString())+"&status_moderacao=eq.publicado&order=criado_em.desc&limit=60")
     ]).then(function(r){
       var pessoas=(r[0]||[]).map(function(x){return x.seguido_id;});
       var igrejas=(r[1]||[]).map(function(x){return x.igreja_id;});
-      if(!pessoas.length&&!igrejas.length){secao.innerHTML="";return;}
+      var gracas=r[2]||[];
+      gracas.forEach(function(g){
+        circulo(g.tipo==="foto"?"Foto":g.tipo==="video"?"Vídeo":g.tipo==="estudo"?"Estudo":"Versículo","",
+          g.tipo==="foto"?"📷":g.tipo==="video"?"🎬":g.tipo==="estudo"?"📚":"📖",function(){
+            detalhe.innerHTML="";
+            if(g.midia_url&&g.tipo==="foto"){var img=el("img");img.src=g.midia_url;img.alt="Graça de hoje";img.style.cssText="max-width:100%;border-radius:14px";detalhe.appendChild(img);}
+            if(g.midia_url&&g.tipo==="video"){var v=el("video");v.src=g.midia_url;v.controls=true;v.playsInline=true;v.style.cssText="max-width:100%;border-radius:14px";detalhe.appendChild(v);}
+            if(g.texto)detalhe.appendChild(el("p",null,g.texto));
+            if(g.referencia)detalhe.appendChild(el("p","muted",g.referencia));
+            detalhe.appendChild(el("p","muted","Some em 24 horas · moderação ativa"));
+          });
+      });
       var pedidos=[pessoas.length?getLista("/rest/v1/perfis?select=id,nome,foto_url,mostrar_nome,mostrar_foto,mapa_personalizacao&id=in.("+pessoas.join(",")+")"):Promise.resolve([])];
       return Promise.all(pedidos).then(function(rr){
         (rr[0]||[]).filter(function(p){return p.mostrar_nome&&p.nome;}).forEach(function(p){
