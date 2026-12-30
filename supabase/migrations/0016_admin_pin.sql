@@ -1,5 +1,5 @@
 -- PIN Admin individual: hash no servidor, nunca senha compartilhada.
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 create table if not exists public.admin_pins(
  perfil_id uuid primary key references public.perfis(id) on delete cascade,
  pin_hash text not null,
@@ -10,10 +10,10 @@ create table if not exists public.admin_pins(
 alter table public.admin_pins enable row level security;
 revoke all on public.admin_pins from anon,authenticated,public;
 create or replace function public.admin_tem_acesso() returns boolean
-language sql stable security definer set search_path=public as $$
+language sql stable security definer set search_path=public,extensions as $$
  select exists(select 1 from public.papeis where perfil_id=auth.uid() and ativo and papel in ('admin','equipe','pastor')) $$;
 create or replace function public.admin_pin_status() returns jsonb
-language plpgsql security definer set search_path=public as $$
+language plpgsql security definer set search_path=public,extensions as $$
 declare r public.admin_pins;
 begin
  if not public.admin_tem_acesso() then return jsonb_build_object('acesso',false); end if;
@@ -22,7 +22,7 @@ begin
   'bloqueado_ate',r.bloqueado_ate);
 end $$;
 create or replace function public.admin_pin_definir(pin text, pin_atual text default null)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
 declare r public.admin_pins; codigo text;
 begin
  if not public.admin_tem_acesso() then raise exception 'sem acesso'; end if;
@@ -38,7 +38,7 @@ begin
  return jsonb_build_object('ok',true,'codigo_recuperacao',codigo);
 end $$;
 create or replace function public.admin_pin_verificar(pin text) returns jsonb
-language plpgsql security definer set search_path=public as $$
+language plpgsql security definer set search_path=public,extensions as $$
 declare r public.admin_pins;
 begin
  if not public.admin_tem_acesso() then return jsonb_build_object('ok',false); end if;
@@ -56,7 +56,7 @@ begin
  return jsonb_build_object('ok',false);
 end $$;
 create or replace function public.admin_pin_recuperar(codigo text,pin_novo text)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $$
 declare r public.admin_pins; novo text;
 begin
  if not public.admin_tem_acesso() then raise exception 'sem acesso'; end if;
@@ -73,7 +73,7 @@ end $$;
 -- Admin geral pode apagar PIN de outra pessoa (ela cria outro ao entrar);
 -- nunca vê nem define a senha dela.
 create or replace function public.admin_pin_redefinir_outro(alvo uuid) returns boolean
-language plpgsql security definer set search_path=public as $$
+language plpgsql security definer set search_path=public,extensions as $$
 begin
  if not public.eh_admin() then raise exception 'só admin geral'; end if;
  delete from public.admin_pins where perfil_id=alvo;

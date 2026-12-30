@@ -41,7 +41,7 @@ async function portaPin(raiz){
   if(!configurado){
    if(f.get("pin")!==f.get("pin2")){status("Os PINs não conferem.");return;}
    const r=await rpc("admin_pin_definir",{pin:f.get("pin")});
-   if(!r.ok){status("Não consegui criar o PIN.");return;}
+   if(!r.ok){const m=r.dados&&r.dados.message;status(m&&/PIN|acesso/i.test(m)?m:"Não consegui criar o PIN no servidor. Tente de novo; se continuar, avise o admin geral.");return;}
    mostrarCodigo(r.dados.codigo_recuperacao);return;}
   const r=await rpc("admin_pin_verificar",{pin:f.get("pin")});
   if(r.ok&&r.dados&&r.dados.ok){desbloquear();render(raiz);}
